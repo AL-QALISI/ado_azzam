@@ -205,7 +205,7 @@ class _CartLineCard extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(money(q.lineTotal, cur), style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
-                                if (q.qty > 1) Text('${q.qty} × ${money(q.unitPrice, cur)}', style: const TextStyle(fontSize: 11.5, color: kTextFaint)),
+                                if (q.qty > 1) Text('${q.qty} × ${money(q.unitPrice, cur)}', style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
                               ],
                             ),
                           ),

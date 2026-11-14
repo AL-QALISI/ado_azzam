@@ -37,6 +37,12 @@ void main() {
     // مقاس الزر لا يمدّه بعرض لا نهائي (يكسر الصفوف)
     expect(t.filledButtonTheme.style?.minimumSize?.resolve({})?.width, isNot(double.infinity));
     expect(AppConfig.appTitle, 'ابو عزام للتجارة | Abo Azzam');
+    // ملاحظات المراجعة: العنوان غير موسّط، وحدّ أحمر للحقل الخاطئ، وحدّ رفيع يفصل الزر الأصفر عن الكريمي
+    expect(t.appBarTheme.centerTitle, isFalse);
+    expect((t.inputDecorationTheme.errorBorder as OutlineInputBorder).borderSide.color, AppColors.error);
+    expect((t.inputDecorationTheme.focusedErrorBorder as OutlineInputBorder).borderSide.color, AppColors.error);
+    final shape = t.filledButtonTheme.style?.shape?.resolve({}) as RoundedRectangleBorder;
+    expect(shape.side.style, BorderStyle.solid);
   });
 
   testWidgets('الشريط العلوي: الرمز الأبيض مع اسم المتجر', (tester) async {

@@ -136,7 +136,7 @@ class OrderView extends ConsumerWidget {
                         const SizedBox(width: 10),
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Text(statusLabel(tr, StoreOrder.flow[i]), style: TextStyle(fontWeight: i == step ? FontWeight.w800 : FontWeight.w500, color: i <= step ? null : kTextFaint)),
+                          child: Text(statusLabel(tr, StoreOrder.flow[i]), style: TextStyle(fontWeight: i == step ? FontWeight.w800 : FontWeight.w500, color: i <= step ? null : AppColors.textMuted)),
                         ),
                       ],
                     ),

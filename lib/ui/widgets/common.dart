@@ -55,7 +55,7 @@ class NetImage extends StatelessWidget {
     final ph = Container(
       color: AppColors.surfaceTint,
       alignment: Alignment.center,
-      child: Icon(icon, color: kTextFaint, size: 32),
+      child: Icon(icon, color: AppColors.textMuted, size: 32),
     );
     final u = url;
     final img = (u == null || u.isEmpty)
@@ -170,7 +170,7 @@ class PriceTag extends ConsumerWidget {
             money(compare!, cur),
             style: TextStyle(
               fontSize: size - 3,
-              color: kTextFaint,
+              color: AppColors.textMuted,
               decoration: TextDecoration.lineThrough,
             ),
           ),

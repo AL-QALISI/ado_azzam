@@ -113,7 +113,7 @@ class ProductGridCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (p.brand != null)
-                    Text(tr.pick(p.brand!.name, p.brand!.nameEn), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: kTextFaint)),
+                    Text(tr.pick(p.brand!.name, p.brand!.nameEn), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
                   Text(
                     tr.pick(p.name, p.nameEn),
                     maxLines: 2,

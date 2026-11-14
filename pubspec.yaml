@@ -62,11 +62,14 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   adaptive_icon_background: "#2B74A8"
   adaptive_icon_foreground: "assets/branding/icon_foreground.png"
+  adaptive_icon_foreground_inset: 9   # الافتراضي 16% يصغّر الشعار إلى نحو النصف
 
 flutter_native_splash:
   color: "#FFF8EC"
   image: assets/branding/splash_logo.png
+  web: false   # الويب ليس هدفاً لهذا التطبيق
   android_12:
     color: "#FFF8EC"
-    image: assets/branding/splash_logo.png
+    # نسخة مصغّرة 0.8 حتى لا يُقصّ طرفا الحامل داخل دائرة أندرويد 12 (الظاهر 33% من المركز)
+    image: assets/branding/splash_logo_android12.png
     icon_background_color: "#FFF8EC"

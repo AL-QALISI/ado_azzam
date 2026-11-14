@@ -175,7 +175,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
     final desc = p.description == null ? null : tr.pick(p.description!, p.descriptionEn);
     return [
       if (p.card.brand != null)
-        Text(tr.pick(p.card.brand!.name, p.card.brand!.nameEn), style: const TextStyle(color: kTextFaint, fontWeight: FontWeight.w600)),
+        Text(tr.pick(p.card.brand!.name, p.card.brand!.nameEn), style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
       Text(tr.pick(p.card.name, p.card.nameEn), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.35)),
       const SizedBox(height: 6),
       if (p.card.ratingCount > 0) StarsRow(rating: p.card.rating, count: p.card.ratingCount, size: 16),
@@ -517,7 +517,7 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
                           StarsRow(rating: r.rating.toDouble()),
                           const SizedBox(width: 8),
                           Expanded(child: Text(r.name ?? tr.t('review.anonymous'), style: const TextStyle(fontWeight: FontWeight.w600))),
-                          if (r.at != null) Text(r.at!, style: const TextStyle(fontSize: 12, color: kTextFaint)),
+                          if (r.at != null) Text(r.at!, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                         ],
                       ),
                       if (r.body != null) ...[const SizedBox(height: 6), Text(r.body!, style: const TextStyle(height: 1.5))],

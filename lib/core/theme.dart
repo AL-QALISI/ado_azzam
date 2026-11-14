@@ -19,9 +19,6 @@ const Color kErrorBg = Color(0xFFFBE9E7);
 /// علامات النجاح (تم الطلب، تحديد الموقع، الدفع الآمن)
 const Color kSuccess = AppColors.success;
 
-/// نص أخفّ من الثانوي (الماركة، التاريخ، السعر للوحدة)
-const Color kTextFaint = Color(0xFF8A9DAF);
-
 /// حدود البطاقات والحقول والفواصل
 const Color kBorder = Color(0xFFE3EDF3);
 
@@ -47,6 +44,7 @@ ThemeData buildTheme() {
       outlineVariant: kBorder,
     ),
     appBarTheme: brand.appBarTheme.copyWith(
+      centerTitle: false, // كما كان قبل الهوية: العنوان في بداية الشريط
       titleTextStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
     ),
     // مقاسات الأزرار كما كانت (48×48) — Size.fromHeight يمدّ الزر بعرض لا نهائي فيكسر الصفوف
@@ -57,7 +55,11 @@ ThemeData buildTheme() {
         disabledBackgroundColor: kBorder,
         disabledForegroundColor: AppColors.textMuted,
         minimumSize: const Size(48, 48),
-        shape: buttonShape,
+        // حدّ رفيع بالأزرق الداكن يفصل الأصفر عن الخلفية الكريمية (تباينهما وحدهما 1.54)
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          side: BorderSide(color: Color(0x401F5A85)),
+        ),
         textStyle: buttonText,
       ),
     ),
@@ -87,6 +89,8 @@ ThemeData buildTheme() {
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.error)),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.error, width: 1.5)),
       hintStyle: const TextStyle(color: AppColors.textMuted),
     ),
     chipTheme: brand.chipTheme.copyWith(
