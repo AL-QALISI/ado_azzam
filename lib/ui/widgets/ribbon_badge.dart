@@ -27,6 +27,9 @@ class RibbonBadge extends StatelessWidget {
   static const double _length = 96;
   static const double _thickness = 18;
 
+  /// أعلى تكبير لنص الشريط مهما كبّر المستخدم خط الجوال
+  static const double maxTextScale = 1.3;
+
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -51,12 +54,21 @@ class RibbonBadge extends StatelessWidget {
                       color: background,
                       boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1))],
                     ),
-                    child: Center(
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800, height: 1.1),
+                    // الشريط بمقاس ثابت: تكبير خط الجوال (حتى 200%) لا يُخرج النص منه —
+                    // التكبير محدود بـ ×1.3، وFittedBox يصغّر ما يبقى أعرض من الشريط
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      child: Center(
+                        child: FittedBox(
+                          key: const Key('ribbon-fit'),
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            text,
+                            maxLines: 1,
+                            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxTextScale),
+                            style: TextStyle(color: foreground, fontSize: 10, fontWeight: FontWeight.w800, height: 1.1),
+                          ),
+                        ),
                       ),
                     ),
                   ),

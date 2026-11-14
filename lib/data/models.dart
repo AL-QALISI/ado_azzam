@@ -71,6 +71,9 @@ class QtyRule {
   String toString() => 'QtyRule($min, $step)';
 }
 
+/// سقف كمية السطر الواحد إن لم يرسل الخادم max_line_qty (قرار المنسّق: 999)
+const int kDefaultMaxLineQty = 999;
+
 /// إعدادات المتجر العامة (store/config) — يضبطها صاحب المتجر من اللوحة
 class StoreConfig {
   final String currency;
@@ -106,7 +109,7 @@ class StoreConfig {
     this.reviews = true,
     this.canOrder = true,
     this.requireLogin = false,
-    this.maxLineQty = 99,
+    this.maxLineQty = kDefaultMaxLineQty,
     this.maxOrderQty = 500,
     this.vatRate = 0,
     this.countryCode = '',
@@ -134,7 +137,8 @@ class StoreConfig {
       reviews: j.containsKey('reviews') ? _b(j['reviews']) : true,
       canOrder: j.containsKey('can_order') ? _b(j['can_order']) : true,
       requireLogin: _b(j['require_login']),
-      maxLineQty: _i(j['max_line_qty'], 99).clamp(1, 99),
+      // غيابه أو قيمة غير صالحة (≤ 0) ⇒ 999. لا سقف ثابت في التطبيق: الخادم يحدده
+      maxLineQty: switch (_i(j['max_line_qty'], kDefaultMaxLineQty)) { final n when n >= 1 => n, _ => kDefaultMaxLineQty },
       maxOrderQty: _i(j['max_order_qty'], 500),
       vatRate: _d(j['vat_rate']),
       whatsapp: _s(j['whatsapp'] ?? j['whatsapp_number']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),

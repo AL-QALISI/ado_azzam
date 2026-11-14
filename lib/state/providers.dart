@@ -115,7 +115,7 @@ class CartLine {
     this.color,
     this.colorEn,
     this.colorHex,
-    this.maxQty = 99,
+    this.maxQty = kDefaultMaxLineQty,
     this.minQty = 1,
     this.qtyStep = 1,
     this.variantRule = false,
@@ -169,7 +169,7 @@ class CartLine {
     return CartLine(
       productId: pid.toInt(),
       variantId: j['variant_id'] is num ? (j['variant_id'] as num).toInt() : null,
-      qty: qty.toInt().clamp(1, 99),
+      qty: qty.toInt() < 1 ? 1 : qty.toInt(), // السقف يُطبَّق عند وصول الإعدادات (applyLineCap)
       name: '${j['name'] ?? ''}',
       nameEn: j['name_en'] as String?,
       image: j['image'] as String?,
@@ -177,7 +177,7 @@ class CartLine {
       color: j['color'] as String?,
       colorEn: j['color_en'] as String?,
       colorHex: j['color_hex'] as String?,
-      maxQty: j['max_qty'] is num ? (j['max_qty'] as num).toInt() : 99,
+      maxQty: j['max_qty'] is num ? (j['max_qty'] as num).toInt() : kDefaultMaxLineQty,
       minQty: j['min_qty'] is num && (j['min_qty'] as num) >= 1 ? (j['min_qty'] as num).toInt() : 1,
       qtyStep: j['qty_step'] is num && (j['qty_step'] as num) >= 1 ? (j['qty_step'] as num).toInt() : 1,
       variantRule: j['rule_v'] == true,
@@ -199,10 +199,15 @@ class CartNotifier extends Notifier<List<CartLine>> {
 
   int get count => state.fold(0, (s, l) => s + l.qty);
 
+  /// سقف كمية السطر من store/config.max_line_qty (قبل وصول الإعدادات ⇒ 999)
+  int get _lineCap => ref.read(configProvider).value?.maxLineQty ?? kDefaultMaxLineQty;
+
   /// كمية مسموحة بقاعدة السطر وسقفه: تُرفع لأقرب مضاعف، ولا تتجاوز أكبر كمية مسموحة تحت السقف.
+  /// السقف = الأقل من المخزون [maxQty] (≤ 0 ⇒ غير معروف) وسقف السطر [lineCap].
   /// السقف أقل من الحد ⇒ الحد نفسه (والخادم يرد بالرسالة). القاعدة الافتراضية ⇒ clamp(1, cap) كالسابق.
-  static int fitQty(int qty, QtyRule rule, int maxQty) {
-    final cap = maxQty > 0 ? maxQty : 99;
+  static int fitQty(int qty, QtyRule rule, int maxQty, {int lineCap = kDefaultMaxLineQty}) {
+    final stock = maxQty > 0 ? maxQty : kDefaultMaxLineQty;
+    final cap = stock < lineCap ? stock : lineCap;
     final n = rule.normalize(qty);
     final top = rule.maxWithin(cap);
     if (top == null) return rule.min;
@@ -215,10 +220,10 @@ class CartNotifier extends Notifier<List<CartLine>> {
     if (i >= 0) {
       final cur = state[i];
       final next = [...state];
-      next[i] = cur.copyWith(qty: fitQty(cur.qty + line.qty, line.rule, line.maxQty), maxQty: line.maxQty, rule: line.rule, variantRule: line.variantRule);
+      next[i] = cur.copyWith(qty: fitQty(cur.qty + line.qty, line.rule, line.maxQty, lineCap: _lineCap), maxQty: line.maxQty, rule: line.rule, variantRule: line.variantRule);
       state = next;
     } else {
-      state = [...state, line.copyWith(qty: fitQty(line.qty, line.rule, line.maxQty))];
+      state = [...state, line.copyWith(qty: fitQty(line.qty, line.rule, line.maxQty, lineCap: _lineCap))];
     }
     _save();
   }
@@ -227,7 +232,7 @@ class CartNotifier extends Notifier<List<CartLine>> {
     if (qty <= 0) return remove(key);
     state = [
       for (final l in state)
-        if (l.key == key) l.copyWith(qty: fitQty(qty, l.rule, l.maxQty)) else l
+        if (l.key == key) l.copyWith(qty: fitQty(qty, l.rule, l.maxQty, lineCap: _lineCap)) else l
     ];
     _save();
   }
@@ -250,7 +255,10 @@ class CartNotifier extends Notifier<List<CartLine>> {
           if (l.productId != productId || (productLevelOnly && l.variantRule)) return l;
           final r = ruleOf(l.variantId);
           final fv = fromVariant?.call(l.variantId) ?? false;
-          final q = r.allows(l.qty) ? l.qty : r.normalize(l.qty);
+          // الرفع لأقرب كمية مسموحة لا يتجاوز سقف السطر (إلا إن كان السقف أقل من الحد نفسه)
+          var q = r.allows(l.qty) ? l.qty : r.normalize(l.qty);
+          final top = r.maxWithin(_lineCap);
+          if (top != null && q > top && q != l.qty) q = top < l.qty ? l.qty : top;
           if (r == l.rule && q == l.qty && fv == l.variantRule) return l;
           changed = true;
           final u = l.copyWith(qty: q, rule: r, variantRule: fv);
@@ -285,6 +293,29 @@ class CartNotifier extends Notifier<List<CartLine>> {
       state.where((l) => l.productId == productId && (l.variantId ?? 0) == (variantId ?? 0)).firstOrNull?.rule ?? QtyRule.none;
   bool _lineVariantRule(int productId, int? variantId) =>
       state.where((l) => l.productId == productId && (l.variantId ?? 0) == (variantId ?? 0)).firstOrNull?.variantRule ?? false;
+
+  /// يقصّ أي سطر كميته أكبر من سقف السطر [cap] (store/config.max_line_qty) إلى أكبر كمية مسموحة تحته.
+  /// إن كان السقف أقل من أقل كمية للصنف (إعداد متعارض) يبقى السطر على الحد ويرد الخادم بالرسالة.
+  /// يرجع الأسطر التي خُفّضت (للإشعار).
+  List<CartLine> applyLineCap(int cap) {
+    final trimmed = <CartLine>[];
+    final next = [
+      for (final l in state)
+        () {
+          if (l.qty <= cap) return l;
+          final q = l.rule.maxWithin(cap) ?? l.rule.min;
+          if (q >= l.qty) return l;
+          final u = l.copyWith(qty: q);
+          trimmed.add(u);
+          return u;
+        }()
+    ];
+    if (trimmed.isNotEmpty) {
+      state = next;
+      _save();
+    }
+    return trimmed;
+  }
 
   /// من تفاصيل المنتج (store/products/{id})
   List<CartLine> applyProductRules(ProductDetail p) =>

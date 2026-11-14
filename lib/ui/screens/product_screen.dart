@@ -75,7 +75,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
   int get _maxQty {
     final cfg = ref.read(configProvider).value;
     final v = _variant;
-    final lineCap = cfg?.maxLineQty ?? 99;
+    final lineCap = cfg?.maxLineQty ?? kDefaultMaxLineQty;
     if (v == null) return lineCap;
     return v.maxQty.clamp(0, lineCap);
   }

@@ -22,7 +22,7 @@ void main() {
     final c = StoreConfig.fromJson({'currency': 'ر.ي', 'delivery': {'mode': 'existing'}});
     expect(c.canOrder, isTrue);
     expect(c.requireLogin, isFalse);
-    expect(c.maxLineQty, 99);
+    expect(c.maxLineQty, 999); // غياب max_line_qty ⇒ 999 (قرار المنسّق)
     expect(c.needsLocation, isTrue);
   });
 

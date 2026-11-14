@@ -143,9 +143,10 @@ class _CartLineCard extends ConsumerWidget {
     final size = q?.size ?? line.size;
     final hex = hexColor(q?.colorHex ?? line.colorHex);
     var max = (q?.maxQty ?? line.maxQty) > 0 ? (q?.maxQty ?? line.maxQty) : line.qty;
-    // سقف الطلب كله من config.max_order_qty (والخادم يتحقق أيضاً)
+    // سقف السطر من config.max_line_qty، وسقف الطلب كله من config.max_order_qty (والخادم يتحقق أيضاً)
     final cfg = ref.watch(configProvider).value;
     if (cfg != null) {
+      if (cfg.maxLineQty < max) max = cfg.maxLineQty;
       final others = ref.watch(cartCountProvider) - line.qty;
       final room = cfg.maxOrderQty - others;
       if (room < max) max = room < 1 ? 1 : room;

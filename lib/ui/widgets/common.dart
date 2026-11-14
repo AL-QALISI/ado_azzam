@@ -231,6 +231,10 @@ void notifyQtyRaised(BuildContext context, Tr tr, List<CartLine> raised) {
   showSnack(context, text);
 }
 
+/// إشعار قصّ كمية أسطر في السلة المحفوظة إلى سقف السطر (store/config.max_line_qty)
+String qtyTrimmedText(Tr tr, List<CartLine> trimmed) =>
+    [for (final l in trimmed) tr.t('cart.qty_trimmed', {'name': tr.pick(l.name, l.nameEn), 'n': l.qty})].join('\n');
+
 class StarsRow extends StatelessWidget {
   const StarsRow({super.key, required this.rating, this.size = 14, this.count});
   final double rating;

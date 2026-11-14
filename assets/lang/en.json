@@ -26,6 +26,7 @@
   "cart.need_location": "Set your location so the store can calculate delivery, or continue and choose your address at checkout.",
   "cart.ordering_off": "Ordering is currently off",
   "cart.qty_raised": "Quantity of \"{name}\" raised to {n} (minimum order quantity)",
+  "cart.qty_trimmed": "Quantity of \"{name}\" reduced to {n}, the maximum per item",
   "cart.remove_confirm": "Remove \"{name}\" from the cart?",
   "cart.title": "Cart",
   "cart.view_only": "The store is view-only for now; you can contact us on WhatsApp.",
