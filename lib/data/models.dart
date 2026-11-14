@@ -3,6 +3,7 @@
 // القراءة متسامحة: حقل ناقص أو بنوع مختلف لا يُسقط التطبيق (قيمة افتراضية آمنة).
 // المبالغ للعرض فقط كما أرسلها الخادم — التطبيق لا يجمع ولا يضرب أي سعر.
 // =====================================================================
+import 'dart:ui' show Color;
 
 int _i(dynamic v, [int d = 0]) => v is num ? v.toInt() : (int.tryParse('${v ?? ''}') ?? d);
 int? _iN(dynamic v) => v == null ? null : (v is num ? v.toInt() : int.tryParse('$v'));
@@ -33,6 +34,8 @@ class StoreConfig {
   final String countryCode;
   /// رقم واتساب المتجر الدولي (أرقام فقط) من «إعدادات المتجر» — فارغ ⇒ لا زر واتساب
   final String whatsapp;
+  /// ألوان شارات بطاقة المنتج وشكل كل شارة (badges) — يضبطها صاحب المتجر من اللوحة
+  final StoreBadges badges;
 
   const StoreConfig({
     this.currency = '',
@@ -50,6 +53,7 @@ class StoreConfig {
     this.vatRate = 0,
     this.countryCode = '',
     this.whatsapp = '',
+    this.badges = StoreBadges.defaults,
   });
 
   /// التوصيل بالنطاقات القائمة يحتاج موقع العميل (lat/lng)
@@ -73,8 +77,71 @@ class StoreConfig {
       vatRate: _d(j['vat_rate']),
       whatsapp: _s(j['whatsapp'] ?? j['whatsapp_number']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
       countryCode: _s(j['country_code']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
+      badges: StoreBadges.fromJson(j['badges']),
     );
   }
+}
+
+/// شكل الشارة: شريط مائل في زاوية البطاقة، أو شارة صغيرة مستديرة
+enum BadgeShape { ribbon, pill }
+
+/// لون شارة واحدة (خلفية + نص) وشكلها
+class BadgeLook {
+  final Color bg;
+  final Color fg;
+  final BadgeShape style;
+  const BadgeLook({required this.bg, required this.fg, this.style = BadgeShape.pill});
+
+  /// كل حقل يُقرأ وحده: لون غير صالح أو شكل غير معروف ⇒ الافتراضي لذلك الحقل فقط
+  factory BadgeLook.fromJson(dynamic v, BadgeLook d) {
+    final j = _m(v);
+    return BadgeLook(
+      bg: parseHexColor(j['bg']) ?? d.bg,
+      fg: parseHexColor(j['fg']) ?? d.fg,
+      style: switch (_s(j['style']).trim().toLowerCase()) {
+        'ribbon' => BadgeShape.ribbon,
+        'pill' => BadgeShape.pill,
+        _ => d.style,
+      },
+    );
+  }
+}
+
+/// شارات بطاقة المنتج من store/config.badges: «جديد» و«خصم» و«الأكثر مبيعاً»
+class StoreBadges {
+  final BadgeLook newBadge;
+  final BadgeLook discount;
+  final BadgeLook best;
+  const StoreBadges({required this.newBadge, required this.discount, required this.best});
+
+  /// القيم الافتراضية إن غاب الحقل من الخادم (عقد لارافيل)
+  static const defaults = StoreBadges(
+    newBadge: BadgeLook(bg: Color(0xFFD32F2F), fg: Color(0xFFFFFFFF), style: BadgeShape.ribbon),
+    discount: BadgeLook(bg: Color(0xFFF6C453), fg: Color(0xFF1F3A56)),
+    best: BadgeLook(bg: Color(0xFFBFE3D0), fg: Color(0xFF1F3A56)),
+  );
+
+  factory StoreBadges.fromJson(dynamic v) {
+    final j = _m(v);
+    if (j.isEmpty) return defaults;
+    return StoreBadges(
+      newBadge: BadgeLook.fromJson(j['new'], defaults.newBadge),
+      discount: BadgeLook.fromJson(j['discount'], defaults.discount),
+      best: BadgeLook.fromJson(j['best'], defaults.best),
+    );
+  }
+}
+
+/// لون من نص سداسي: #RGB أو #RRGGBB أو #AARRGGBB (الـ# اختيارية). غير ذلك ⇒ null
+Color? parseHexColor(dynamic v) {
+  if (v is! String) return null;
+  var h = v.trim();
+  if (h.startsWith('#')) h = h.substring(1);
+  if (!RegExp(r'^[0-9a-fA-F]+$').hasMatch(h)) return null;
+  if (h.length == 3) h = h.split('').map((c) => '$c$c').join();
+  if (h.length == 6) h = 'FF$h';
+  if (h.length != 8) return null;
+  return Color(int.parse(h, radix: 16));
 }
 
 class BrandRef {

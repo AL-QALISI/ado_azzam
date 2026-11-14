@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/providers.dart';
 import 'common.dart';
+import 'ribbon_badge.dart';
 
 class FavoriteButton extends ConsumerWidget {
   const FavoriteButton({super.key, required this.productId, this.size = 20, this.filledBackground = true});
@@ -47,24 +48,38 @@ class FavoriteButton extends ConsumerWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.text, this.color);
+  const _Badge(this.text, this.look);
   final String text;
-  final Color color; // خلفية فاتحة (أصفر/نعناعي) ⇒ النص كحلي دائماً
+  final BadgeLook look; // الخلفية والنص من store/config.badges
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-        child: Text(text, textDirection: text.startsWith('-') ? TextDirection.ltr : null, style: const TextStyle(color: AppColors.textPrimary, fontSize: 11, fontWeight: FontWeight.w800)),
+        decoration: BoxDecoration(color: look.bg, borderRadius: BorderRadius.circular(6)),
+        child: Text(text, textDirection: text.startsWith('-') ? TextDirection.ltr : null, style: TextStyle(color: look.fg, fontSize: 11, fontWeight: FontWeight.w800)),
       );
 }
 
-List<Widget> _badges(BuildContext context, WidgetRef ref, ProductCard p) {
+/// شارات بطاقة واحدة: شريط واحد على الأكثر (أول شارة شكلها ribbon بالترتيب جديد ← خصم ← الأكثر مبيعاً)
+/// والباقي شارات صغيرة.
+class _CardBadges {
+  final RibbonBadge? ribbon;
+  final List<Widget> pills;
+  const _CardBadges(this.ribbon, this.pills);
+}
+
+_CardBadges _badges(WidgetRef ref, ProductCard p) {
   final tr = ref.watch(trProvider);
-  return [
-    if (p.discountPercent > 0) _Badge('-${p.discountPercent}%', AppColors.accent),
-    if (p.isNew) _Badge(tr.t('badge.new'), AppColors.accent),
-    if (p.isBestSeller) _Badge(tr.t('badge.best'), AppColors.mint),
-  ];
+  final b = ref.watch(badgesProvider);
+  final isNew = (tr.t('badge.new'), b.newBadge);
+  final discount = ('-${p.discountPercent}%', b.discount);
+  final best = (tr.t('badge.best'), b.best);
+  // ترتيب أولوية الشريط، ثم ترتيب الشارات الصغيرة كما كان (خصم، جديد، الأكثر مبيعاً)
+  final byPriority = [if (p.isNew) isNew, if (p.discountPercent > 0) discount, if (p.isBestSeller) best];
+  final pillOrder = [if (p.discountPercent > 0) discount, if (p.isNew) isNew, if (p.isBestSeller) best];
+  final chosen = byPriority.where((x) => x.$2.style == BadgeShape.ribbon).firstOrNull;
+  final ribbon = chosen == null ? null : RibbonBadge(text: chosen.$1, background: chosen.$2.bg, foreground: chosen.$2.fg);
+  final pills = [for (final x in pillOrder) if (x != chosen) _Badge(x.$1, x.$2)];
+  return _CardBadges(ribbon, pills);
 }
 
 class ProductGridCard extends ConsumerWidget {
@@ -75,7 +90,9 @@ class ProductGridCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final p = product;
-    return Card(
+    final badges = _badges(ref, p);
+    final ribbon = badges.ribbon;
+    final card = Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push('/product/${p.id}'),
@@ -87,11 +104,20 @@ class ProductGridCard extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: [
                   NetImage(p.image),
-                  PositionedDirectional(
-                    top: 6,
-                    start: 6,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: _badges(context, ref, p)),
-                  ),
+                  // مع الشريط في الزاوية العلوية تنتقل الشارات الصغيرة إلى أسفل الصورة حتى لا تتداخل معه
+                  if (badges.pills.isNotEmpty)
+                    PositionedDirectional(
+                      top: ribbon == null ? 6 : null,
+                      bottom: ribbon == null ? null : (p.inStock ? 6 : 28),
+                      start: 6,
+                      child: Column(
+                        key: const Key('pill-badges'),
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: badges.pills,
+                      ),
+                    ),
                   PositionedDirectional(top: 4, end: 4, child: FavoriteButton(productId: p.id, size: 18)),
                   if (!p.inStock)
                     Positioned(
@@ -130,6 +156,8 @@ class ProductGridCard extends ConsumerWidget {
         ),
       ),
     );
+    if (ribbon == null) return card;
+    return Stack(children: [card, ribbon]);
   }
 }
 
@@ -141,7 +169,8 @@ class ProductListTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final p = product;
-    return Card(
+    final badges = _badges(ref, p);
+    final card = Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push('/product/${p.id}'),
@@ -156,7 +185,7 @@ class ProductListTile extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(spacing: 4, runSpacing: 4, children: _badges(context, ref, p)),
+                      Wrap(spacing: 4, runSpacing: 4, children: badges.pills),
                       const SizedBox(height: 4),
                       Text(tr.pick(p.name, p.nameEn), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                       const Spacer(),
@@ -172,6 +201,9 @@ class ProductListTile extends ConsumerWidget {
         ),
       ),
     );
+    // الشريط فوق زاوية الصورة (أول الصف ⇒ جهة البداية)، والشارات الصغيرة تبقى بجانب الاسم
+    if (badges.ribbon == null) return card;
+    return Stack(children: [card, badges.ribbon!]);
   }
 }
 

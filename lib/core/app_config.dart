@@ -46,7 +46,7 @@ class AppConfig {
   // في config.whatsapp، وإن لم يُضبط هناك فلا يظهر زر واتساب في التطبيق.
 
   /// اسم التطبيق في قائمة التطبيقات المفتوحة (نفسه تحت الأيقونة في strings.xml و Info.plist)
-  static const String appTitle = 'ابو عزام للتجارة | Abo Azzam';
+  static const String appTitle = 'ابو عزام | Abo Azzam';
 
   // ألوان الهوية وخطّها في lib/core/theme/app_theme.dart (AppColors) — هي المصدر الوحيد.
   /// اللون الأساسي (أزرق الهوية) — يطابق AppColors.primary

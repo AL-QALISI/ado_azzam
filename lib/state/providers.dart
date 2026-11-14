@@ -80,6 +80,9 @@ final currencyProvider = Provider<String>((ref) => ref.watch(configProvider).val
 /// رقم واتساب المتجر من إعدادات المتجر في الخادم (فارغ ⇒ لا يظهر زر واتساب)
 final whatsappProvider = Provider<String>((ref) => ref.watch(configProvider).value?.whatsapp ?? '');
 
+/// ألوان شارات بطاقة المنتج وشكلها من store/config.badges (قبل وصول الرد أو عند الخطأ ⇒ الافتراضي)
+final badgesProvider = Provider<StoreBadges>((ref) => ref.watch(configProvider).value?.badges ?? StoreBadges.defaults);
+
 // ---------------------------------------------------------------------
 // السلة: معرفات وكميات + لقطة عرض (الاسم والصورة والمقاس واللون) — بلا أسعار
 // ---------------------------------------------------------------------

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>ابو عزام للتجارة | Abo Azzam</string>
+	<string>ابو عزام | Abo Azzam</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>نستعمل موقعك لتحديد عنوان التوصيل ورسومه فقط.</string>
 	<key>LSApplicationQueriesSchemes</key>
@@ -22,7 +22,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>ابو عزام للتجارة | Abo Azzam</string>
+	<string>ابو عزام | Abo Azzam</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

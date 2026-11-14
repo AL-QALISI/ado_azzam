@@ -1,4 +1,6 @@
 // الهوية البصرية «أبو عزام للتجارة | Abo Azzam»: الأصول محزومة، وألوان السمة، وأماكن ظهور الشعار.
+import 'dart:io';
+
 import 'package:abu_azzam/core/app_config.dart';
 import 'package:abu_azzam/core/theme.dart';
 import 'package:abu_azzam/ui/widgets/common.dart';
@@ -24,6 +26,20 @@ void main() {
     );
   });
 
+  test('الاسم القصير تحت الأيقونة «ابو عزام | Abo Azzam» في أندرويد (ar/en) و iOS و AppConfig', () {
+    const name = 'ابو عزام | Abo Azzam';
+    expect(AppConfig.appTitle, name);
+    for (final f in ['android/app/src/main/res/values/strings.xml', 'android/app/src/main/res/values-en/strings.xml']) {
+      expect(File(f).readAsStringSync(), contains('<string name="app_name">$name</string>'), reason: f);
+    }
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    for (final key in ['CFBundleDisplayName', 'CFBundleName']) {
+      expect(RegExp('<key>$key</key>\\s*<string>([^<]*)</string>').firstMatch(plist)?.group(1), name, reason: key);
+    }
+    // النصوص داخل التطبيق لا تتغير
+    expect(AppConfig.companyName, 'أبو عزام للتجارة');
+  });
+
   test('السمة: أزرق أساسي ونص أبيض فوقه، وأصفر بنص كحلي، وخلفية كريمية، وخط Cairo', () {
     final t = buildTheme();
     expect(t.colorScheme.primary, const Color(0xFF2B74A8));
@@ -36,7 +52,7 @@ void main() {
     expect(t.filledButtonTheme.style?.foregroundColor?.resolve({}), AppColors.textPrimary);
     // مقاس الزر لا يمدّه بعرض لا نهائي (يكسر الصفوف)
     expect(t.filledButtonTheme.style?.minimumSize?.resolve({})?.width, isNot(double.infinity));
-    expect(AppConfig.appTitle, 'ابو عزام للتجارة | Abo Azzam');
+    expect(AppConfig.appTitle, 'ابو عزام | Abo Azzam');
     // ملاحظات المراجعة: العنوان غير موسّط، وحدّ أحمر للحقل الخاطئ، وحدّ رفيع يفصل الزر الأصفر عن الكريمي
     expect(t.appBarTheme.centerTitle, isFalse);
     expect((t.inputDecorationTheme.errorBorder as OutlineInputBorder).borderSide.color, AppColors.error);
