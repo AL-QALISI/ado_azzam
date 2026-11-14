@@ -355,69 +355,72 @@ class _TrackScreenState extends ConsumerState<TrackScreen> {
 class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
 
+  // «طلباتي» = طلبات الحساب من الخادم فقط (العقد 283-fix: طلب الضيف لا يُربط بحساب ولا يظهر هنا).
+  // طلبات هذا الجهاز (ومنها طلبات الضيف) تُتابَع من «تتبع الطلب» برمزها المحفوظ.
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final session = ref.watch(sessionProvider);
-    final saved = ref.watch(savedOrdersProvider);
     final remote = ref.watch(myOrdersProvider);
     final cur = ref.watch(currencyProvider);
+    final hasSaved = ref.watch(savedOrdersProvider).isNotEmpty;
 
-    final remoteNumbers = remote.value?.map((o) => o.number).toSet() ?? const <int>{};
-    final localOnly = saved.where((s) => !remoteNumbers.contains(s.number)).toList();
-
-    Widget orderCard(StoreOrder o) => Card(
-          child: ListTile(
-            onTap: () => context.push('/order', extra: o),
-            title: Row(children: [
-              Expanded(child: Text(tr.t('orders.number', {'n': o.number}), style: const TextStyle(fontWeight: FontWeight.w800))),
-              StatusChip(status: o.status, label: o.statusLabel),
-            ]),
-            subtitle: Text('${o.at ?? ''} · ${tr.t('orders.items_count', {'n': o.itemsCount})} · ${money(o.total, cur)}'),
-          ),
-        );
-
-    final children = <Widget>[
-      if (session.loggedIn)
-        ...remote.when(
-          loading: () => [const LoadingView()],
-          error: (e, _) => [ErrorView(error: e, onRetry: () => ref.invalidate(myOrdersProvider))],
-          data: (list) => [for (final o in list) Padding(padding: const EdgeInsets.only(bottom: 8), child: orderCard(o))],
-        ),
-      if (localOnly.isNotEmpty) ...[
-        Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 6), child: Text(tr.t('orders.on_device'), style: const TextStyle(fontWeight: FontWeight.w800))),
-        for (final s in localOnly)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
-                title: Text(tr.t('orders.number', {'n': s.number}), style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text(s.at),
-                trailing: Text(tr.t('done.track'), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-                onTap: () => context.push('/track?number=${s.number}', extra: s.token),
-              ),
+    Widget trackLink() => hasSaved
+        ? Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: TextButton.icon(
+              onPressed: () => context.push('/track'),
+              icon: const Icon(Icons.local_shipping_outlined),
+              label: Text(tr.t('orders.track_device')),
             ),
-          ),
-      ],
-    ];
+          )
+        : const SizedBox.shrink();
 
-    final empty = (!session.loggedIn || (remote.hasValue && remote.value!.isEmpty)) && localOnly.isEmpty;
+    Widget body;
+    if (!session.loggedIn) {
+      body = MessageView(
+        icon: Icons.receipt_long_outlined,
+        title: tr.t('orders.login_hint'),
+        actionLabel: tr.t('account.login'),
+        onAction: () => context.push('/login'),
+      );
+    } else {
+      body = remote.when(
+        loading: () => const LoadingView(),
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(myOrdersProvider)),
+        data: (list) => list.isEmpty
+            ? MessageView(icon: Icons.receipt_long_outlined, title: tr.t('orders.empty'), actionLabel: tr.t('cart.browse'), onAction: () => context.go('/home'))
+            : RefreshIndicator(
+                onRefresh: () async => ref.invalidate(myOrdersProvider),
+                child: MaxWidth(
+                  max: 820,
+                  child: ListView(
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      for (final o in list)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Card(
+                            child: ListTile(
+                              onTap: () => context.push('/order', extra: o),
+                              title: Row(children: [
+                                Expanded(child: Text(tr.t('orders.number', {'n': o.number}), style: const TextStyle(fontWeight: FontWeight.w800))),
+                                StatusChip(status: o.status, label: o.statusLabel),
+                              ]),
+                              subtitle: Text('${o.at ?? ''} · ${tr.t('orders.items_count', {'n': o.itemsCount})} · ${money(o.total, cur)}'),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(tr.t('orders.title'))),
-      body: empty
-          ? MessageView(
-              icon: Icons.receipt_long_outlined,
-              title: tr.t('orders.empty'),
-              subtitle: session.loggedIn ? null : tr.t('orders.login_hint'),
-              actionLabel: session.loggedIn ? tr.t('cart.browse') : tr.t('account.login'),
-              onAction: () => session.loggedIn ? context.go('/home') : context.push('/login'),
-            )
-          : RefreshIndicator(
-              onRefresh: () async => ref.invalidate(myOrdersProvider),
-              child: MaxWidth(max: 820, child: ListView(padding: const EdgeInsets.all(12), children: children)),
-            ),
+      body: Column(children: [Expanded(child: body), trackLink()]),
     );
   }
 }

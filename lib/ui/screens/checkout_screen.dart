@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/format.dart';
 import '../../core/location.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
@@ -229,13 +230,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   subtitle: Text(tr.t('checkout.phone_verified')),
                 )
               else
-                TextFormField(
-                  key: const Key('f-phone'),
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  decoration: InputDecoration(labelText: tr.t('checkout.phone'), hintText: tr.t('checkout.phone_hint'), prefixIcon: const Icon(Icons.phone_outlined)),
-                  validator: req,
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _phone,
+                  builder: (context, v, _) {
+                    final intl = intlPhone(v.text, cfg.countryCode);
+                    return TextFormField(
+                      key: const Key('f-phone'),
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      textDirection: TextDirection.ltr,
+                      decoration: InputDecoration(
+                        labelText: tr.t('checkout.phone'),
+                        hintText: tr.t('checkout.phone_hint'),
+                        prefixIcon: const Icon(Icons.phone_outlined),
+                        prefixText: cfg.countryCode.isEmpty ? null : '+${cfg.countryCode} ',
+                        helperText: v.text.trim().isEmpty ? null : (intl == null ? tr.t('checkout.phone_check') : tr.t('checkout.phone_intl', {'phone': intl})),
+                      ),
+                      validator: req,
+                    );
+                  },
                 ),
               if (type == 'delivery') ...[
                 _section(tr.t('checkout.address')),

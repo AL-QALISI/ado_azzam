@@ -42,6 +42,27 @@ String currencyLabel(String lang, String currency) {
   return _currencyEn[c] ?? c;
 }
 
+/// عرض الجوال بالصيغة الدولية (للعرض فقط؛ الخادم يطبّع بنفسه) — مطابق لقاعدة 283-fix2:
+/// الدولي (+ أو 00) كما هو، والمحلي: يُزال الصفر البادئ ويُضاف رمز الدولة.
+/// 0551234567 مع 966 ⇒ +966551234567، و777123456 مع 967 ⇒ +967777123456.
+/// ما لا يصير 11..15 رقماً ⇒ null (يُرسل كما كتبه العميل والخادم يقرر).
+String? intlPhone(String raw, String countryCode) {
+  final ar = raw.replaceAllMapped(RegExp('[٠-٩]'), (m) => '${m[0]!.codeUnitAt(0) - 0x0660}');
+  final t = ar.trim();
+  var d = t.replaceAll(RegExp(r'\D'), '');
+  if (d.isEmpty) return null;
+  if (t.startsWith('+')) {
+    // دولي كما هو
+  } else if (d.startsWith('00')) {
+    d = d.substring(2);
+  } else if (countryCode.isNotEmpty && d.startsWith(countryCode) && d.length >= 11) {
+    // يبدأ برمز الدولة أصلاً
+  } else if (countryCode.isNotEmpty) {
+    d = countryCode + d.replaceFirst(RegExp(r'^0+'), '');
+  }
+  return (d.length >= 11 && d.length <= 15) ? '+$d' : null;
+}
+
 /// تسمية حالة الطلب من ملف الترجمة (يسقط لتسمية الخادم)
 String statusLabel(Tr tr, String status, [String? serverLabel]) {
   final k = 'status.$status';

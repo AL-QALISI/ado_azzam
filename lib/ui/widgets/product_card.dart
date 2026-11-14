@@ -55,7 +55,7 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-        child: Text(text, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w700)),
+        child: Text(text, textDirection: text.startsWith('-') ? TextDirection.ltr : null, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w700)),
       );
 }
 

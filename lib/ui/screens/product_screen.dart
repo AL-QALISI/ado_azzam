@@ -132,10 +132,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
         title: Text(tr.pick(p.card.name, p.card.nameEn), maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: FavoriteButton(productId: p.id))],
       ),
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 72),
-        child: WhatsAppFab(heroTag: 'wa-product', text: _askText(tr)),
-      ),
+      floatingActionButton: WhatsAppFab(heroTag: 'wa-product', text: _askText(tr)),
       body: wide
           ? MaxWidth(
               child: Row(

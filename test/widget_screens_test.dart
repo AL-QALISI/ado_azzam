@@ -196,6 +196,40 @@ void main() {
     expect(find.text('Add to cart'), findsOneWidget);
   });
 
+  testWidgets('can_order=false ⇒ المتجر للتصفح وإتمام الطلب مخفي', (tester) async {
+    final fake = FakeStore()
+      ..overrides['store/config'] = {
+        'ok': true,
+        'config': {'currency': 'ر.س', 'app_orders': true, 'can_order': false, 'delivery': {'mode': 'fixed', 'fee': 15}},
+      };
+    await pumpStoreApp(tester, lang: 'ar', initialLocation: '/cart', prefs: {'cart.v1': jsonEncode(_cart573)}, store: fake);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('checkout-btn')), findsNothing);
+    expect(find.byKey(const Key('view-only')), findsOneWidget);
+    expect(find.text('573 ر.س'), findsWidgets); // الأسعار ما زالت تُعرض للتصفح
+  });
+
+  testWidgets('حقل الجوال يعرض الصيغة الدولية برمز الدولة من config', (tester) async {
+    final fake = FakeStore()
+      ..overrides['store/config'] = {
+        'ok': true,
+        'config': {'currency': 'ر.ي', 'app_orders': true, 'country_code': '967', 'delivery': {'mode': 'fixed', 'fee': 15}},
+      };
+    await pumpStoreApp(tester, lang: 'en', initialLocation: '/checkout', prefs: {'cart.v1': jsonEncode(_cart573)}, store: fake);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('f-phone')), '777123456');
+    await tester.pump();
+    expect(find.text('Will be sent as: +967777123456'), findsOneWidget);
+  });
+
+  testWidgets('طلباتي بلا دخول ⇒ لا طلبات ضيف، ودعوة للدخول', (tester) async {
+    await pumpStoreApp(tester, lang: 'ar', initialLocation: '/orders', prefs: {'orders.saved': jsonEncode([{'number': 1001, 'token': 'x' * 32, 'at': ''}])});
+    expect(find.text('طلب #1001'), findsNothing);
+    expect(find.text('تتبع طلب أرسلته من هذا الجهاز'), findsOneWidget);
+  });
+
   testWidgets('المفضلة بلا دخول ⇒ رسالة المواصفات', (tester) async {
     await pumpStoreApp(tester, lang: 'ar', initialLocation: '/favorites');
     expect(find.text('يجب عليك تسجيل الدخول من أجل عرض المنتجات في المفضلة'), findsOneWidget);

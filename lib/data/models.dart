@@ -29,6 +29,8 @@ class StoreConfig {
   final int maxLineQty;
   final int maxOrderQty;
   final double vatRate;
+  /// رمز الدولة الفعّال لحقل الجوال (مثل 966 أو 967) — الخادم يطبّع المحلي بنفسه أيضاً
+  final String countryCode;
 
   const StoreConfig({
     this.currency = '',
@@ -44,6 +46,7 @@ class StoreConfig {
     this.maxLineQty = 99,
     this.maxOrderQty = 500,
     this.vatRate = 0,
+    this.countryCode = '',
   });
 
   /// التوصيل بالنطاقات القائمة يحتاج موقع العميل (lat/lng)
@@ -65,6 +68,7 @@ class StoreConfig {
       maxLineQty: _i(j['max_line_qty'], 99).clamp(1, 99),
       maxOrderQty: _i(j['max_order_qty'], 500),
       vatRate: _d(j['vat_rate']),
+      countryCode: _s(j['country_code']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
     );
   }
 }

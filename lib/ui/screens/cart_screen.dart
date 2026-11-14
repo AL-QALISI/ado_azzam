@@ -53,7 +53,7 @@ class CartScreen extends ConsumerWidget {
             ),
         ],
       ),
-      floatingActionButton: lines.isEmpty ? null : const Padding(padding: EdgeInsets.only(bottom: 80), child: WhatsAppFab(heroTag: 'wa-cart')),
+      floatingActionButton: lines.isEmpty ? null : const WhatsAppFab(heroTag: 'wa-cart'),
       body: lines.isEmpty
           ? MessageView(
               icon: Icons.shopping_bag_outlined,
@@ -65,7 +65,7 @@ class CartScreen extends ConsumerWidget {
           : MaxWidth(
               max: 820,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 96), // مساحة لزر واتساب العائم
                 children: [
                   if (cfg != null && !cfg.canOrder) _Notice(text: tr.t('cart.view_only'), icon: Icons.info_outline_rounded),
                   for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 10), child: _CartLineCard(line: l, quote: quoteAsync.value)),
@@ -132,7 +132,14 @@ class _CartLineCard extends ConsumerWidget {
     final colorEn = q?.colorEn ?? line.colorEn;
     final size = q?.size ?? line.size;
     final hex = hexColor(q?.colorHex ?? line.colorHex);
-    final max = (q?.maxQty ?? line.maxQty) > 0 ? (q?.maxQty ?? line.maxQty) : line.qty;
+    var max = (q?.maxQty ?? line.maxQty) > 0 ? (q?.maxQty ?? line.maxQty) : line.qty;
+    // سقف الطلب كله من config.max_order_qty (والخادم يتحقق أيضاً)
+    final cfg = ref.watch(configProvider).value;
+    if (cfg != null) {
+      final others = ref.watch(cartCountProvider) - line.qty;
+      final room = cfg.maxOrderQty - others;
+      if (room < max) max = room < 1 ? 1 : room;
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(10),
@@ -403,6 +410,9 @@ class _CheckoutBar extends ConsumerWidget {
                 ],
               ),
             ),
+            if (config != null && !config!.canOrder)
+              Flexible(child: Text(tr.t('cart.view_only_short'), key: const Key('view-only'), textAlign: TextAlign.end, style: const TextStyle(color: Color(0xFF9A6700), fontWeight: FontWeight.w700)))
+            else
             FilledButton.icon(
               key: const Key('checkout-btn'),
               onPressed: can ? () => context.push('/checkout') : null,

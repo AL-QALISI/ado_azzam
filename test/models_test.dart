@@ -1,4 +1,5 @@
 // نماذج JSON: قراءة ردود العقد بأرقامها، والتسامح مع الحقول الناقصة، ومطابقة المتغير.
+import 'package:abu_azzam/core/format.dart';
 import 'package:abu_azzam/data/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -132,5 +133,23 @@ void main() {
     expect(p.name, '');
     expect(p.price, 19.5);
     expect(p.inStock, isTrue);
+  });
+
+  test('config.country_code (العقد النهائي 283-fix2)', () {
+    expect(StoreConfig.fromJson({'country_code': '967'}).countryCode, '967');
+    expect(StoreConfig.fromJson({'country_code': '+00966'}).countryCode, '966');
+    expect(StoreConfig.fromJson({}).countryCode, '');
+  });
+
+  test('intlPhone: تطبيع العرض مطابق لقاعدة الخادم', () {
+    expect(intlPhone('0551234567', '966'), '+966551234567');
+    expect(intlPhone('551234567', '966'), '+966551234567');
+    expect(intlPhone('777123456', '967'), '+967777123456');
+    expect(intlPhone('0777123456', '967'), '+967777123456');
+    expect(intlPhone('967777123456', '967'), '+967777123456');
+    expect(intlPhone('00967777123456', '966'), '+967777123456');
+    expect(intlPhone('+44 7700 900123', '967'), '+447700900123');
+    expect(intlPhone('٠٥٥١٢٣٤٥٦٧', '966'), '+966551234567');
+    expect(intlPhone('123', '967'), isNull);
   });
 }

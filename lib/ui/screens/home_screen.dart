@@ -136,7 +136,8 @@ class _BannerCarouselState extends ConsumerState<BannerCarousel> {
       child: Column(
         children: [
           AspectRatio(
-            aspectRatio: 2.2,
+            // الهاتف 2.2، والشاشات العريضة (تابلت) أعرض كي لا يملأ البانر الشاشة
+            aspectRatio: MediaQuery.sizeOf(context).width >= 700 ? 3.4 : 2.2,
             child: PageView.builder(
               controller: _pc,
               itemCount: widget.banners.length,
