@@ -42,12 +42,8 @@ class AppConfig {
   static const String companyName = 'أبو عزام للتجارة';
   static const String companyNameEn = 'Abu Azzam For Trading';
 
-  /// رقم واتساب المنشأة (زر واتساب العائم و«اسأل عبر واتساب»).
-  /// ملاحظة: رابط «إرسال الطلب عبر واتساب» يبنيه الخادم من رقم «إعدادات المتجر» في اللوحة.
-  static const String whatsappNumber = String.fromEnvironment(
-    'WHATSAPP',
-    defaultValue: '+967777148413',
-  );
+  // رقم واتساب المتجر لا يُكتب هنا: يأتي من الخادم (لوحة المتجر ← إعدادات المتجر ← رقم واتساب)
+  // في config.whatsapp، وإن لم يُضبط هناك فلا يظهر زر واتساب في التطبيق.
 
   /// اللون الأساسي (كحلي غامق)
   static const Color primaryColor = Color(0xFF0A1A5E);

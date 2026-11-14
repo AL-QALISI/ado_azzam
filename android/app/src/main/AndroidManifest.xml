@@ -4,10 +4,14 @@
     <!-- «حدّد موقعي الحالي» عند إتمام الطلب وحفظ العنوان (يُطلب فقط عند الضغط) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- لا نسخ احتياطي: رمز الجهاز ورموز التتبع وبيانات العميل لا تخرج من الجهاز -->
     <application
-        android:label="أبو عزام"
+        android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

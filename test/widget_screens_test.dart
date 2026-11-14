@@ -52,10 +52,11 @@ void main() {
       expect(find.text('وصل حديثاً'), findsOneWidget);
     });
 
-    testWidgets('خطأ الخادم ⇒ رسالة الخادم وزر إعادة المحاولة', (tester) async {
+    testWidgets('403 من الحارس ⇒ رسالة عامة مترجمة وزر إعادة المحاولة', (tester) async {
       final fake = FakeStore()..overrides['store/home'] = jsonResponse({'message': 'This action is unauthorized.'}, 403);
       await pumpStoreApp(tester, lang: 'ar', store: fake);
-      expect(find.text('This action is unauthorized.'), findsOneWidget);
+      expect(find.text('This action is unauthorized.'), findsNothing); // رد الحارس لا يُعرض خاماً
+      expect(find.text('الخدمة غير متاحة حالياً، حاول لاحقاً'), findsOneWidget);
       expect(find.text('إعادة المحاولة'), findsOneWidget);
     });
   });
@@ -65,7 +66,7 @@ void main() {
       await pumpStoreApp(tester, lang: 'ar', initialLocation: '/product/7');
       expect(find.text('حذاء رياضي'), findsWidgets);
       expect(find.text('حذاء مريح للمشي والجري'), findsOneWidget);
-      expect(find.text('من 200 ر.س'), findsOneWidget);
+      expect(find.text('من 200.00 ر.س'), findsOneWidget);
 
       // بلا اختيار ⇒ تنبيه
       await tester.tap(find.byKey(const Key('add-to-cart')));
@@ -78,7 +79,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('size-41')));
       await tester.pump();
-      expect(find.text('220 ر.س'), findsOneWidget);
+      expect(find.text('220.00 ر.س'), findsOneWidget);
       expect(find.text('متبقٍ 3 فقط'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('add-to-cart')));
@@ -99,7 +100,7 @@ void main() {
       await tester.pump();
       expect(find.text('Color: Black'), findsOneWidget);
       expect(find.text('Only 3 left'), findsOneWidget);
-      expect(find.text('200 SAR'), findsOneWidget); // العملة «ر.س» من الخادم تُعرض SAR بالإنجليزية
+      expect(find.text('200.00 ر.س'), findsOneWidget); // العملة كما أرسلها الخادم (لا تحويل تلقائي)
       expect(find.text('Add to cart'), findsOneWidget);
       expect(find.text('Reviews'), findsOneWidget);
     });
@@ -110,10 +111,10 @@ void main() {
       final fake = await pumpStoreApp(tester, lang: 'ar', initialLocation: '/cart', prefs: {'cart.v1': jsonEncode(_cart573)});
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(find.text('620 ر.س'), findsOneWidget);
-      expect(find.text('-62 ر.س'), findsOneWidget);
-      expect(find.text('15 ر.س'), findsOneWidget);
-      expect(find.text('573 ر.س'), findsWidgets);
+      expect(find.text('620.00 ر.س'), findsOneWidget);
+      expect(find.text('-62.00 ر.س'), findsOneWidget);
+      expect(find.text('15.00 ر.س'), findsOneWidget);
+      expect(find.text('573.00 ر.س'), findsWidgets);
       final quoteReq = fake.requests.lastWhere((r) => r.url.path.endsWith('cart/quote'));
       final body = jsonDecode(quoteReq.body) as Map<String, dynamic>;
       expect(body['items'], [
@@ -207,7 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('checkout-btn')), findsNothing);
     expect(find.byKey(const Key('view-only')), findsOneWidget);
-    expect(find.text('573 ر.س'), findsWidgets); // الأسعار ما زالت تُعرض للتصفح
+    expect(find.text('573.00 ر.س'), findsWidgets); // الأسعار ما زالت تُعرض للتصفح
   });
 
   testWidgets('حقل الجوال يعرض الصيغة الدولية برمز الدولة من config', (tester) async {

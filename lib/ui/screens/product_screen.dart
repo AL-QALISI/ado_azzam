@@ -234,10 +234,11 @@ class _ProductViewState extends ConsumerState<_ProductView> {
         ),
       ],
       const SizedBox(height: 16),
+      if (ref.watch(whatsappProvider).isNotEmpty)
       OutlinedButton.icon(
         style: OutlinedButton.styleFrom(foregroundColor: kWhatsAppGreen, side: const BorderSide(color: kWhatsAppGreen)),
         onPressed: () async {
-          final ok = await openWhatsApp(_askText(tr));
+          final ok = await openWhatsApp(ref.read(whatsappProvider), _askText(tr));
           if (!ok && mounted) showSnack(context, tr.t('wa.cannot_open'), error: true);
         },
         icon: const Icon(Icons.chat_rounded),
@@ -545,8 +546,10 @@ class _ReviewSheet extends ConsumerStatefulWidget {
 }
 
 class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
-  int _rating = 5;
-  late final _body = TextEditingController(text: ref.read(trProvider).t('review.default_body'));
+  // استثناء موثّق من القاعدة 8 (النص الافتراضي الحقيقي): التقييم رأي العميل نفسه، فلا نجوم مختارة مسبقاً
+  // ولا نص جاهز — يختار العميل النجوم بنفسه، والنص فارغ مع تلميح باهت.
+  int _rating = 0;
+  final _body = TextEditingController();
   bool _sending = false;
   String? _error;
 
@@ -587,11 +590,14 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
             children: [
               for (var i = 1; i <= 5; i++)
                 IconButton(
+                  key: Key('star-$i'),
                   onPressed: () => setState(() => _rating = i),
                   icon: Icon(i <= _rating ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFF2A900), size: 34),
                 ),
             ],
           ),
+          if (_rating == 0)
+            Text(tr.t('review.pick_stars'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF6B7085))),
           TextField(
             controller: _body,
             maxLines: 4,
@@ -599,7 +605,11 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
             decoration: InputDecoration(hintText: tr.t('review.body_hint')),
           ),
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: kSaleRed))),
-          FilledButton(onPressed: _sending ? null : _send, child: Text(_sending ? tr.t('common.sending') : tr.t('review.send'))),
+          FilledButton(
+            key: const Key('review-send'),
+            onPressed: _sending || _rating == 0 ? null : _send,
+            child: Text(_sending ? tr.t('common.sending') : tr.t('review.send')),
+          ),
         ],
       ),
     );

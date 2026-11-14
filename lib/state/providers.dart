@@ -2,15 +2,16 @@
 // حالة التطبيق (Riverpod): الاتصال، اللغة، بيانات المتجر، السلة، الجلسة، الطلبات المحفوظة.
 // =====================================================================
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_config.dart';
-import '../core/format.dart';
 import '../data/api_client.dart';
 import '../data/models.dart';
 import '../data/prefs.dart';
 import '../data/store_api.dart';
+import '../data/vault.dart';
 import '../i18n/strings.dart';
 
 // ---------------------------------------------------------------------
@@ -19,9 +20,15 @@ import '../i18n/strings.dart';
 final prefsProvider = Provider<Prefs>((ref) => throw UnimplementedError('prefsProvider يُحقن من main.dart'));
 final stringsBundleProvider = Provider<StringsBundle>((ref) => throw UnimplementedError('stringsBundleProvider يُحقن من main.dart'));
 
-final apiClientProvider = Provider<ApiClient>(
-  (ref) => ApiClient(baseUrl: AppConfig.apiBase, configured: AppConfig.isConfigured, timeout: AppConfig.apiTimeout),
-);
+final vaultProvider = Provider<Vault>((ref) => throw UnimplementedError('vaultProvider يُحقن من main.dart'));
+
+/// العميل يُنشأ ومعه رمز الجهاز واللغة المحفوظان ⇒ أول طلب يحمل X-ZS-Device و?lang الصحيحين
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final saved = ref.read(prefsProvider).getString('lang');
+  return ApiClient(baseUrl: AppConfig.apiBase, configured: AppConfig.isConfigured, timeout: AppConfig.apiTimeout)
+    ..deviceToken = ref.read(vaultProvider).get(Vault.kToken)
+    ..lang = kSupportedLangs.contains(saved) ? saved! : 'ar';
+});
 final storeApiProvider = Provider<StoreApi>((ref) => StoreApi(ref.watch(apiClientProvider)));
 
 /// قيمة بسيطة قابلة للتغيير (بديل StateProvider في Riverpod 3)
@@ -67,8 +74,11 @@ final categoriesProvider = FutureProvider<List<StoreCategory>>((ref) => ref.watc
 final brandsProvider = FutureProvider<List<BrandRef>>((ref) => ref.watch(storeApiProvider).brands());
 final productProvider = FutureProvider.autoDispose.family<ProductDetail, int>((ref, id) => ref.watch(storeApiProvider).product(id));
 
-/// العملة للعرض (من الإعدادات، وإلا فارغة)
-final currencyProvider = Provider<String>((ref) => currencyLabel(ref.watch(langProvider), ref.watch(configProvider).value?.currency ?? ''));
+/// العملة للعرض كما كتبها صاحب المتجر في الإعدادات (لا تحويل تلقائي — «ريال» قد يكون يمنياً)
+final currencyProvider = Provider<String>((ref) => ref.watch(configProvider).value?.currency ?? '');
+
+/// رقم واتساب المتجر من إعدادات المتجر في الخادم (فارغ ⇒ لا يظهر زر واتساب)
+final whatsappProvider = Provider<String>((ref) => ref.watch(configProvider).value?.whatsapp ?? '');
 
 // ---------------------------------------------------------------------
 // السلة: معرفات وكميات + لقطة عرض (الاسم والصورة والمقاس واللون) — بلا أسعار
@@ -238,6 +248,7 @@ final quoteProvider = FutureProvider.autoDispose<Quote?>((ref) async {
   final type = ref.watch(orderTypeProvider);
   final loc = ref.watch(locationProvider);
   ref.watch(langProvider); // رسائل الخادم بلغة الواجهة
+  ref.watch(sessionProvider.select((s) => s.token)); // الدخول/الخروج يغيّر الكوبون «لكل عميل»
   if (lines.isEmpty) return null;
   var cancelled = false;
   ref.onDispose(() => cancelled = true);
@@ -265,24 +276,39 @@ class SessionState {
 }
 
 class SessionNotifier extends Notifier<SessionState> {
-  static const _kToken = 'session.token';
-  static const _kCustomer = 'session.customer';
-
   StoreApi get _api => ref.read(storeApiProvider);
+
+  /// صار true حين أنهى الخادم الجلسة (401) — شاشة الإتمام تعرض «انتهت الجلسة…»
+  bool expired = false;
 
   @override
   SessionState build() {
-    final p = ref.read(prefsProvider);
-    final token = p.getString(_kToken);
-    final c = p.getJson(_kCustomer);
-    ref.read(apiClientProvider).deviceToken = token;
-    return SessionState(token: token, customer: c is Map ? Customer.fromJson(Map<String, dynamic>.from(c)) : null);
+    final v = ref.read(vaultProvider);
+    final token = v.get(Vault.kToken);
+    Customer? customer;
+    final raw = v.get(Vault.kCustomer);
+    if (raw != null) {
+      try {
+        final j = jsonDecode(raw);
+        if (j is Map) customer = Customer.fromJson(Map<String, dynamic>.from(j));
+      } catch (_) {}
+    }
+    final api = ref.read(apiClientProvider);
+    api.deviceToken = token;
+    // أي 401 لطلب يحمل رمز الجهاز ⇒ الجلسة انتهت على الخادم: نمسحها ليظهر حقل الجوال من جديد
+    api.onUnauthorized = () {
+      if (state.loggedIn) {
+        expired = true;
+        unawaited(_clear());
+      }
+    };
+    return SessionState(token: token, customer: customer);
   }
 
   Future<void> _persist() async {
-    final p = ref.read(prefsProvider);
-    await p.setString(_kToken, state.token);
-    await p.setJson(_kCustomer, state.customer?.toJson());
+    final v = ref.read(vaultProvider);
+    await v.set(Vault.kToken, state.token);
+    await v.set(Vault.kCustomer, state.customer == null ? null : jsonEncode(state.customer!.toJson()));
   }
 
   void _setCustomer(Customer? c) {
@@ -296,6 +322,7 @@ class SessionNotifier extends Notifier<SessionState> {
   Future<void> verify(String phone, String code) async {
     final (token, customer) = await _api.verifyOtp(phone, code);
     ref.read(apiClientProvider).deviceToken = token;
+    expired = false;
     state = SessionState(token: token, customer: customer);
     await _persist();
   }
@@ -385,11 +412,14 @@ class SavedOrder {
 }
 
 class SavedOrdersNotifier extends Notifier<List<SavedOrder>> {
-  static const _key = 'orders.saved';
-
   @override
   List<SavedOrder> build() {
-    final raw = ref.read(prefsProvider).getJson(_key);
+    dynamic raw;
+    try {
+      raw = jsonDecode(ref.read(vaultProvider).get(Vault.kOrders) ?? '[]');
+    } catch (_) {
+      raw = null;
+    }
     if (raw is! List) return const [];
     return [
       for (final x in raw)
@@ -402,7 +432,7 @@ class SavedOrdersNotifier extends Notifier<List<SavedOrder>> {
     final now = DateTime.now();
     final at = '${now.year}-${_two(now.month)}-${_two(now.day)} ${_two(now.hour)}:${_two(now.minute)}';
     state = [SavedOrder(number, token, at), ...state.where((o) => o.number != number)].take(30).toList();
-    unawaited(ref.read(prefsProvider).setJson(_key, [for (final o in state) o.toJson()]));
+    unawaited(ref.read(vaultProvider).set(Vault.kOrders, jsonEncode([for (final o in state) o.toJson()])));
   }
 
   static String _two(int v) => v.toString().padLeft(2, '0');

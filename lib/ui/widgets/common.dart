@@ -25,9 +25,10 @@ String errorText(Tr tr, Object e) {
         return tr.t('err.bad_response');
       case ApiErrorKind.http:
         if (e.status == 401) return tr.t('err.login_required');
-        if (e.status == 403) return tr.t('err.forbidden');
-        if (e.status == 404) return tr.t('err.not_found');
         if (e.status == 429) return tr.t('err.too_many');
+        // الحارس: النشاط/الخطة مغلقة أو مفتاح الموقع خاطئ ⇒ رسالة عامة (لا تفاصيل داخلية للعميل)
+        if (e.status == 403 || ApiClient.isGuard(e.body, e.status)) return tr.t('err.forbidden');
+        if (e.status == 404) return tr.t('err.not_found');
         if (e.status == 503) return tr.t('err.unavailable');
         return tr.t('err.http', {'code': e.status});
     }
@@ -220,9 +221,9 @@ class BrandLogo extends StatelessWidget {
   }
 }
 
-/// يفتح محادثة واتساب مع المنشأة (نص اختياري)
-Future<bool> openWhatsApp(String text) async {
-  final digits = AppConfig.whatsappNumber.replaceAll(RegExp(r'\D'), '');
+/// يفتح محادثة واتساب مع رقم المتجر القادم من الخادم (نص اختياري)
+Future<bool> openWhatsApp(String number, String text) async {
+  final digits = number.replaceAll(RegExp(r'\D'), '');
   if (digits.isEmpty) return false;
   final uri = Uri.parse('https://wa.me/$digits${text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}');
   return launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -242,14 +243,15 @@ class WhatsAppFab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
-    if (AppConfig.whatsappNumber.replaceAll(RegExp(r'\D'), '').isEmpty) return const SizedBox.shrink();
+    final number = ref.watch(whatsappProvider);
+    if (number.isEmpty) return const SizedBox.shrink(); // صاحب المتجر لم يضبط رقماً ⇒ لا زر
     return FloatingActionButton(
       heroTag: heroTag ?? 'wa',
       backgroundColor: kWhatsAppGreen,
       foregroundColor: Colors.white,
       tooltip: tr.t('wa.chat'),
       onPressed: () async {
-        final ok = await openWhatsApp(text);
+        final ok = await openWhatsApp(number, text);
         if (!ok && context.mounted) showSnack(context, tr.t('wa.cannot_open'), error: true);
       },
       child: const Icon(Icons.chat_rounded),

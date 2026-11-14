@@ -1,8 +1,9 @@
 // تنسيق العرض فقط (لا حساب): المبالغ كما أرسلها الخادم، مع العملة من إعدادات المتجر.
 import '../i18n/strings.dart';
 
+/// المبلغ دائماً بمنزلتين عشريتين (620.00) والعملة كما أرسلها الخادم (ر.س / ر.ي / ...)
 String money(num v, String currency) {
-  final s = v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+  final s = v.toStringAsFixed(2);
   final grouped = _group(s);
   final c = currency.trim();
   return c.isEmpty ? grouped : '$grouped $c';
@@ -19,27 +20,6 @@ String _group(String s) {
     b.write(intPart[i]);
   }
   return '${neg ? '-' : ''}$b${parts.length > 1 ? '.${parts[1]}' : ''}';
-}
-
-/// رمز العملة كما كتبه صاحب المتجر؛ وبالإنجليزية نعرض الرمز الدولي للرموز العربية الشائعة
-const Map<String, String> _currencyEn = {
-  'ر.س': 'SAR',
-  'ر.ي': 'YER',
-  'ريال': 'SAR',
-  'ريال يمني': 'YER',
-  'د.إ': 'AED',
-  'د.ك': 'KWD',
-  'ر.ق': 'QAR',
-  'ر.ع': 'OMR',
-  'د.ب': 'BHD',
-  'ج.م': 'EGP',
-  'د.أ': 'JOD',
-};
-
-String currencyLabel(String lang, String currency) {
-  final c = currency.trim();
-  if (lang == 'ar') return c;
-  return _currencyEn[c] ?? c;
 }
 
 /// عرض الجوال بالصيغة الدولية (للعرض فقط؛ الخادم يطبّع بنفسه) — مطابق لقاعدة 283-fix2:

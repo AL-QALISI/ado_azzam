@@ -5,8 +5,10 @@ publish_to: 'none'
 # رقم الإصدار: الاسم+رقم البناء (versionName/versionCode في أندرويد)
 version: 1.0.0+1
 
+# الإصدار الموحّد: Flutter 3.50 (Dart 3.14) هنا وعند سلطان — أقدم منه يرفضه pub get برسالة واضحة
 environment:
-  sdk: ^3.12.0
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
@@ -17,9 +19,10 @@ dependencies:
   flutter_riverpod: ^3.0.0        # الحالة (lib/state/providers.dart)
   go_router: ">=16.0.0 <19.0.0"   # المسارات (lib/core/router.dart)
   http: ^1.6.0                    # الاتصال بالخادم (lib/data/api_client.dart)
-  shared_preferences: ^2.5.6     # اللغة والسلة ورمز الجهاز والطلبات المحفوظة
+  shared_preferences: ^2.5.6     # اللغة والسلة فقط (غير حساس)
   url_launcher: ^6.3.3            # فتح واتساب
   geolocator: ">=13.0.0 <15.0.0"  # «حدّد موقعي الحالي» (lib/core/location.dart)
+  flutter_secure_storage: ^11.2.0 # رمز الجهاز ورموز التتبع وبيانات العميل (lib/data/vault.dart)
 
 dev_dependencies:
   flutter_test:

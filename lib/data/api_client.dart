@@ -3,7 +3,10 @@
 // • كل الطلبات JSON. أي رد غير 2xx يرمي ApiException برسالة الخادم كما هي إن وُجدت
 //   ({error} لأخطاء العمل، أول رسالة من {errors} لأخطاء التحقق، أو {message}).
 // • X-ZS-Customer: 1 دائماً (يطلبها الخادم لمسارات حساب العميل)، وX-ZS-Device بعد الدخول.
-// • ?lang=en حين تكون الواجهة إنجليزية ⇒ رسائل الخادم المترجمة تصل بالإنجليزية.
+// • ?lang=ar أو ?lang=en دائماً ⇒ رسائل الخادم بلغة الواجهة (لا تتبع لغة المنشأة الافتراضية).
+// • رسائل «الحارس» (403 النشاط/الخطة، 404 مفتاح الموقع، 429) لا تُعرض خاماً — الواجهة تعرض رسالة عامة مترجمة.
+//   رسائل العمل ({ok:false, error}) والتحقق (422) تُعرض كما أرسلها الخادم.
+// • 401 لطلب يحمل رمز الجهاز ⇒ onUnauthorized (الجلسة انتهت على الخادم).
 // • لا يحسب أي سعر: يرسل المعرفات والكميات ويعيد ما يقوله الخادم.
 // =====================================================================
 import 'dart:async';
@@ -43,13 +46,16 @@ class ApiClient {
   /// رمز الجهاز بعد تسجيل الدخول (customer/verify)
   String? deviceToken;
 
-  /// لغة الواجهة (ar | en) — تُرسل ?lang=en للإنجليزية
+  /// لغة الواجهة (ar | en) — تُرسل ?lang= مع كل طلب
   String lang = 'ar';
+
+  /// يُستدعى عند 401 لطلب أُرسل برمز جهاز (تمسح الجلسة به)
+  void Function()? onUnauthorized;
 
   Uri uri(String path, [Map<String, String>? query]) {
     final base = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final q = <String, String>{...?query};
-    if (lang == 'en') q['lang'] = 'en';
+    q['lang'] = lang == 'en' ? 'en' : 'ar';
     final u = Uri.parse('$base/$path');
     return q.isEmpty ? u : u.replace(queryParameters: q);
   }
@@ -62,13 +68,17 @@ class ApiClient {
         ...?extra,
       };
 
-  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query, Map<String, String>? extraHeaders}) =>
-      _send(() => _client.get(uri(path, query), headers: headers(extraHeaders)));
+  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query, Map<String, String>? extraHeaders}) {
+    final h = headers(extraHeaders);
+    return _send(() => _client.get(uri(path, query), headers: h), h.containsKey('X-ZS-Device'));
+  }
 
-  Future<Map<String, dynamic>> post(String path, [Map<String, dynamic> body = const {}, Map<String, String>? extraHeaders]) =>
-      _send(() => _client.post(uri(path), headers: headers(extraHeaders), body: jsonEncode(body)));
+  Future<Map<String, dynamic>> post(String path, [Map<String, dynamic> body = const {}, Map<String, String>? extraHeaders]) {
+    final h = headers(extraHeaders);
+    return _send(() => _client.post(uri(path), headers: h, body: jsonEncode(body)), h.containsKey('X-ZS-Device'));
+  }
 
-  Future<Map<String, dynamic>> _send(Future<http.Response> Function() call) async {
+  Future<Map<String, dynamic>> _send(Future<http.Response> Function() call, bool authed) async {
     if (!configured) throw const ApiException(ApiErrorKind.notConfigured);
     http.Response r;
     try {
@@ -89,12 +99,22 @@ class ApiClient {
       if (map == null) throw ApiException(ApiErrorKind.badResponse, status: r.statusCode);
       return map;
     }
+    if (r.statusCode == 401 && authed) onUnauthorized?.call();
     throw ApiException(ApiErrorKind.http, status: r.statusCode, message: serverMessage(map, r.statusCode), body: map);
   }
 
-  /// رسالة الخادم: {error} ثم أول رسالة من {errors} ثم {message} (عدا 500 — رسالة تقنية لا تُعرض)
+  /// ردّ من «الحارس» لا من منطق المتجر: 429، أو 403 بلا {ok:false}، أو {error, code} من SiteApiAccess (مفتاح/خطة)
+  static bool isGuard(Map<String, dynamic>? d, int code) {
+    if (code == 429) return true;
+    if (d != null && d.containsKey('code') && d['ok'] != false) return true;
+    if (code == 403 && (d == null || d['ok'] != false)) return true;
+    return false;
+  }
+
+  /// رسالة الخادم: {error} ثم أول رسالة من {errors} ثم {message}. null ⇒ رسالة عامة مترجمة في الواجهة
+  /// (رد الحارس، 401، 500، أو بلا JSON).
   static String? serverMessage(Map<String, dynamic>? d, int code) {
-    if (d == null) return null;
+    if (d == null || code == 401 || isGuard(d, code)) return null;
     final e = d['error'];
     if (e is String && e.trim().isNotEmpty) return e;
     final errors = d['errors'];

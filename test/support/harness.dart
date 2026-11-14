@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:abu_azzam/app.dart';
 import 'package:abu_azzam/data/api_client.dart';
 import 'package:abu_azzam/data/prefs.dart';
+import 'package:abu_azzam/data/vault.dart';
 import 'package:abu_azzam/i18n/strings.dart';
 import 'package:abu_azzam/state/providers.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +35,8 @@ class FakeStore {
   late final MockClient client = MockClient((req) async {
     requests.add(req);
     final path = req.url.path.replaceFirst('/api/v1/s/zs_test/', '');
-    final o = overrides[path];
+    var o = overrides[path];
+    if (o is Object Function(http.Request)) o = o(req); // رد يتغيّر حسب الطلب
     if (o is http.Response) return o;
     if (o != null) return jsonResponse(o);
     switch (path) {
@@ -67,6 +69,7 @@ Future<FakeStore> pumpStoreApp(
   String initialLocation = '/home',
   Size size = const Size(360, 780),
   Map<String, Object> prefs = const {},
+  Map<String, String> secrets = const {},
   FakeStore? store,
 }) async {
   final fake = store ?? FakeStore();
@@ -75,13 +78,15 @@ Future<FakeStore> pumpStoreApp(
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({'lang': lang, ...prefs});
   final p = await Prefs.open();
+  final vault = await Vault.open(MemoryBackend(secrets), p);
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
         prefsProvider.overrideWithValue(p),
         stringsBundleProvider.overrideWithValue(loadStrings()),
-        apiClientProvider.overrideWithValue(fake.api(lang: lang)),
+        vaultProvider.overrideWithValue(vault),
+        apiClientProvider.overrideWithValue(fake.api(lang: lang)..deviceToken = vault.get(Vault.kToken)),
       ],
       child: StoreApp(initialLocation: initialLocation),
     ),

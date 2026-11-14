@@ -7,12 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'data/prefs.dart';
+import 'data/vault.dart';
 import 'i18n/strings.dart';
 import 'state/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await Prefs.open();
+  // البيانات الحساسة في الخزنة الآمنة (مع ترحيلها من shared_preferences لنسخ سابقة ثم حذفها هناك)
+  final vault = await Vault.open(SecureStorageBackend(), prefs);
   final strings = await StringsBundle.load();
   runApp(
     ProviderScope(
@@ -20,6 +23,7 @@ Future<void> main() async {
       retry: (_, _) => null,
       overrides: [
         prefsProvider.overrideWithValue(prefs),
+        vaultProvider.overrideWithValue(vault),
         stringsBundleProvider.overrideWithValue(strings),
       ],
       child: const StoreApp(),

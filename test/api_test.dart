@@ -16,17 +16,51 @@ void main() {
     final api = StoreApi(fake.api()..deviceToken = 'dev-123');
     await api.home();
     final r = fake.requests.single;
-    expect(r.url.toString(), '$testBase/store/home');
+    expect(r.url.toString(), '$testBase/store/home?lang=ar');
     expect(r.headers['Accept'], 'application/json');
     expect(r.headers['X-ZS-Customer'], '1');
     expect(r.headers['X-ZS-Device'], 'dev-123');
     expect(r.url.queryParameters.containsKey('tenant_id'), isFalse);
   });
 
-  test('الإنجليزية ⇒ ?lang=en لتصل رسائل الخادم بالإنجليزية', () async {
+  test('?lang= يُرسل دائماً (ar أو en) لتصل رسائل الخادم بلغة الواجهة', () async {
     final fake = FakeStore();
     await StoreApi(fake.api(lang: 'en')).config();
-    expect(fake.requests.single.url.queryParameters['lang'], 'en');
+    await StoreApi(fake.api(lang: 'ar')).config();
+    expect(fake.requests.map((r) => r.url.queryParameters['lang']), ['en', 'ar']);
+  });
+
+  test('رسائل الحارس لا تُعرض خاماً: 403 النشاط، 404 مفتاح الموقع {error, code}، 429', () async {
+    for (final (path, res) in [
+      ('store/home', jsonResponse({'message': 'هذا القسم غير مفعّل في نسختك. تواصل مع مزوّد النظام لتفعيله.'}, 403)),
+      ('store/brands', jsonResponse({'error': 'مفتاح الموقع غير صحيح', 'code': 404}, 404)),
+      ('store/categories', jsonResponse({'message': 'Too Many Attempts.'}, 429)),
+    ]) {
+      final fake = FakeStore()..overrides[path] = res;
+      final api = StoreApi(fake.api());
+      final call = path == 'store/home' ? api.home : (path == 'store/brands' ? api.brands : api.categories);
+      await expectLater(call, throwsA(isA<ApiException>().having((e) => e.message, 'message', isNull)));
+    }
+  });
+
+  test('رسالة عمل 403 ({ok:false, error}) وكوبون 422 تبقى من الخادم', () async {
+    final fake = FakeStore()..overrides['store/reviews'] = jsonResponse({'ok': false, 'error': 'يمكنك تقييم المنتج بعد استلام طلب يحتويه'}, 403);
+    expect(
+      () => StoreApi(fake.api()).submitReview(7, 4, ''),
+      throwsA(isA<ApiException>().having((e) => e.message, 'message', 'يمكنك تقييم المنتج بعد استلام طلب يحتويه')),
+    );
+  });
+
+  test('401 لطلب برمز جهاز ⇒ onUnauthorized؛ وبلا رمز لا يُستدعى', () async {
+    var calls = 0;
+    final fake = FakeStore()..overrides['store/orders'] = jsonResponse({'message': 'سجّل الدخول أولاً'}, 401);
+    final withToken = fake.api()
+      ..deviceToken = 'dev-1'
+      ..onUnauthorized = () => calls++;
+    await expectLater(StoreApi(withToken).myOrders(), throwsA(isA<ApiException>()));
+    final guest = fake.api()..onUnauthorized = () => calls++;
+    await expectLater(StoreApi(guest).myOrders(), throwsA(isA<ApiException>()));
+    expect(calls, 1);
   });
 
   test('products: معاملات البحث والفرز والفلترة', () async {
@@ -129,7 +163,7 @@ void main() {
     expect(o.total, 455);
   });
 
-  test('track: خادم أقدم يرفض POST (405) ⇒ رجوع إلى GET ?number=&token=', () async {
+  test('track: خادم يرفض POST (405) ⇒ GET ?number= والرمز في الترويسة (لا في الرابط أبداً)', () async {
     final reqs = <http.Request>[];
     final api = ApiClient(
       baseUrl: testBase,
@@ -141,7 +175,9 @@ void main() {
     );
     final o = await StoreApi(api).track(1001, 'abc');
     expect(reqs.map((r) => r.method), ['POST', 'GET']);
-    expect(reqs.last.url.queryParameters, {'number': '1001', 'token': 'abc'});
+    expect(reqs.last.url.queryParameters, {'number': '1001', 'lang': 'ar'});
+    expect(reqs.last.headers['X-ZS-Order-Token'], 'abc');
+    expect(reqs.any((r) => r.url.toString().contains('abc')), isFalse);
     expect(o.number, 1001);
   });
 

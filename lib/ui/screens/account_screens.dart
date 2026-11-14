@@ -85,8 +85,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             if (s.loggedIn) tile(Icons.location_on_outlined, tr.t('addr.title'), () => context.push('/addresses')),
             tile(Icons.favorite_border_rounded, tr.t('nav.favorites'), () => context.go('/favorites')),
             tile(Icons.language_rounded, tr.t('settings.language'), () => context.push('/settings'), trailing: Text(tr.isAr ? 'العربية' : 'English')),
+            if (ref.watch(whatsappProvider).isNotEmpty)
             tile(Icons.chat_outlined, tr.t('wa.chat'), () async {
-              final ok = await openWhatsApp('');
+              final ok = await openWhatsApp(ref.read(whatsappProvider), '');
               if (!ok && context.mounted) showSnack(context, tr.t('wa.cannot_open'), error: true);
             }, trailing: const Icon(Icons.open_in_new_rounded, size: 18)),
             tile(Icons.settings_outlined, tr.t('settings.title'), () => context.push('/settings')),
@@ -185,6 +186,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  /// اسم القناة مترجماً من رمزها (whatsapp/sms)، وإلا تسمية الخادم
+  String _via(OtpRequest otp) {
+    final tr = ref.read(trProvider);
+    final k = 'otp.via.${otp.method ?? ''}';
+    final v = tr.t(k);
+    return v != k ? v : (otp.channel ?? '');
+  }
+
   @override
   Widget build(BuildContext context) {
     final tr = ref.watch(trProvider);
@@ -200,7 +209,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 14),
             Text(tr.t('login.title'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
-            Text(otp == null ? tr.t('login.subtitle') : tr.t('login.code_sent', {'to': otp.masked ?? _phone.text, 'via': otp.channel ?? ''}),
+            Text(otp == null ? tr.t('login.subtitle') : tr.t('login.code_sent', {'to': otp.masked ?? _phone.text, 'via': _via(otp)}),
                 textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF6B7085), height: 1.5)),
             const SizedBox(height: 20),
             TextField(
@@ -209,7 +218,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               enabled: otp == null,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
-              decoration: InputDecoration(labelText: tr.t('checkout.phone'), hintText: tr.t('checkout.phone_hint'), prefixIcon: const Icon(Icons.phone_outlined)),
+              maxLength: 20,
+              decoration: InputDecoration(counterText: '', labelText: tr.t('checkout.phone'), hintText: tr.t('checkout.phone_hint'), prefixIcon: const Icon(Icons.phone_outlined)),
             ),
             if (otp != null) ...[
               const SizedBox(height: 12),
@@ -435,9 +445,9 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
           Text(tr.t('addr.add'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           TextField(controller: _label, maxLength: 30, decoration: InputDecoration(labelText: tr.t('addr.label'), hintText: tr.t('addr.default_label'))),
-          TextField(controller: _district, decoration: InputDecoration(labelText: tr.t('checkout.district'), hintText: tr.t('checkout.district_hint'))),
+          TextField(controller: _district, maxLength: 80, decoration: InputDecoration(counterText: '', labelText: tr.t('checkout.district'), hintText: tr.t('checkout.district_hint'))),
           const SizedBox(height: 10),
-          TextField(controller: _details, maxLines: 2, decoration: InputDecoration(labelText: tr.t('checkout.details'), hintText: tr.t('checkout.details_hint'))),
+          TextField(controller: _details, maxLines: 2, maxLength: 150, decoration: InputDecoration(counterText: '', labelText: tr.t('checkout.details'), hintText: tr.t('checkout.details_hint'))),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _busy ? null : _locate,

@@ -134,8 +134,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               key: const Key('products-search'),
               controller: _search,
               textInputAction: TextInputAction.search,
+              maxLength: 100,
+              onChanged: (_) => setState(() {}), // يظهر زر المسح أثناء الكتابة
               onSubmitted: (v) => _apply(_q.copyWith(q: v.trim())),
               decoration: InputDecoration(
+                counterText: '',
                 hintText: tr.t('search.hint'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _search.text.isEmpty

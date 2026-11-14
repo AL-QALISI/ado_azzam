@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
+import '../../core/location.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../i18n/strings.dart';
@@ -72,6 +73,11 @@ class CartScreen extends ConsumerWidget {
                   const SizedBox(height: 4),
                   const _CouponBox(),
                   if (cfg?.pickup ?? false) ...[const SizedBox(height: 12), const _TypeSelector()],
+                  if (cfg != null &&
+                      (quoteAsync.value?.needsLocation(modeNeedsLocation: cfg.needsLocation, hasLocation: ref.watch(locationProvider) != null) ?? false)) ...[
+                    const SizedBox(height: 12),
+                    const _LocateCard(),
+                  ],
                   const SizedBox(height: 12),
                   _Summary(quote: quoteAsync),
                 ],
@@ -251,9 +257,10 @@ class _CouponBoxState extends ConsumerState<_CouponBox> {
                   child: TextField(
                     key: const Key('coupon-field'),
                     controller: _c,
+                    maxLength: 40,
                     textCapitalization: TextCapitalization.characters,
                     enabled: applied == null,
-                    decoration: InputDecoration(hintText: tr.t('coupon.hint'), prefixIcon: const Icon(Icons.local_offer_outlined)),
+                    decoration: InputDecoration(counterText: '', hintText: tr.t('coupon.hint'), prefixIcon: const Icon(Icons.local_offer_outlined)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -316,7 +323,7 @@ class QuoteSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final q = quote;
-    final cur = q.currency.isNotEmpty ? currencyLabel(tr.code, q.currency) : ref.watch(currencyProvider);
+    final cur = q.currency.isNotEmpty ? q.currency : ref.watch(currencyProvider);
     Widget row(String k, String v, {bool bold = false, Color? color, Key? key}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
@@ -393,7 +400,9 @@ class _CheckoutBar extends ConsumerWidget {
     final cur = ref.watch(currencyProvider);
     final q = quote.value;
     final channelsOn = config == null || config!.appOrders || config!.whatsappOrders;
-    final can = q != null && q.ok && !quote.isLoading && (config?.canOrder ?? true) && channelsOn;
+    // «حدّد موقعك» وحده لا يعطّل إتمام الطلب: العميل يحدّده في شاشة الإتمام (أو بعنوانه المحفوظ)
+    final locOnly = q != null && config != null && q.needsLocation(modeNeedsLocation: config!.needsLocation, hasLocation: ref.watch(locationProvider) != null);
+    final can = q != null && (q.ok || locOnly) && !quote.isLoading && (config?.canOrder ?? true) && channelsOn;
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -406,7 +415,7 @@ class _CheckoutBar extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(tr.t('summary.total'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B7085))),
-                  Text(q == null ? '—' : money(q.total, q.currency.isNotEmpty ? currencyLabel(tr.code, q.currency) : cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text(q == null ? '—' : money(q.total, q.currency.isNotEmpty ? q.currency : cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 ],
               ),
             ),
@@ -418,6 +427,55 @@ class _CheckoutBar extends ConsumerWidget {
               onPressed: can ? () => context.push('/checkout') : null,
               icon: const Icon(Icons.lock_outline_rounded, size: 18),
               label: Text(!channelsOn ? tr.t('cart.ordering_off') : tr.t('cart.checkout')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// وضع «التوصيل القائم»: الخادم يحتاج موقع العميل لحساب الرسوم والنطاق
+class _LocateCard extends ConsumerStatefulWidget {
+  const _LocateCard();
+  @override
+  ConsumerState<_LocateCard> createState() => _LocateCardState();
+}
+
+class _LocateCardState extends ConsumerState<_LocateCard> {
+  bool _busy = false;
+
+  Future<void> _locate() async {
+    final tr = ref.read(trProvider);
+    setState(() => _busy = true);
+    final r = await currentLocation();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r.ok) {
+      ref.read(locationProvider.notifier).set((r.lat!, r.lng!)); // ⇒ عرض سعر جديد بالإحداثيات
+    } else {
+      showSnack(context, tr.t(locationFailureKey(r.failure!)), error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = ref.watch(trProvider);
+    return Card(
+      key: const Key('locate-card'),
+      color: const Color(0xFFEFF3FF),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr.t('cart.need_location'), style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('cart-locate'),
+              onPressed: _busy ? null : _locate,
+              icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location_rounded),
+              label: Text(tr.t('checkout.use_location')),
             ),
           ],
         ),

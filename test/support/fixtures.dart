@@ -13,6 +13,8 @@ const configJson = {
     'reviews': true,
     'can_order': true,
     'require_login': false,
+    'country_code': '966',
+    'whatsapp': '966500000999',
     'max_line_qty': 10,
     'max_order_qty': 50,
     'vat_rate': 15,

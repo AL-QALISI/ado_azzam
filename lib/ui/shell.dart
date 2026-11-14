@@ -123,11 +123,24 @@ class _SearchFieldState extends ConsumerState<SearchField> {
       key: const Key('search-field'),
       controller: _c,
       textInputAction: TextInputAction.search,
+      maxLength: 100,
+      onChanged: (_) => setState(() {}),
       onSubmitted: (_) => _submit(),
       decoration: InputDecoration(
+        counterText: '',
         hintText: tr.t('search.hint'),
         prefixIcon: const Icon(Icons.search_rounded),
-        suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _submit, tooltip: tr.t('search.go')),
+        suffixIcon: _c.text.isEmpty
+            ? IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _submit, tooltip: tr.t('search.go'))
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                  key: const Key('search-clear'),
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip: tr.t('common.clear'),
+                  onPressed: () => setState(_c.clear),
+                ),
+                IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _submit, tooltip: tr.t('search.go')),
+              ]),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
       ),

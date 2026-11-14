@@ -189,15 +189,16 @@ class StoreApi {
     return [for (final o in (list is List ? list : const [])) if (o is Map) StoreOrder.fromJson(Map<String, dynamic>.from(o))];
   }
 
-  /// تتبع طلب بلا حساب. المفضّل: POST والرمز في الترويسة X-ZS-Order-Token (لا يظهر في السجلات).
-  /// خادم أقدم لا يقبل POST (405) ⇒ نرجع لـ GET ?number=&token=.
+  /// تتبع طلب بلا حساب. الرمز في الترويسة X-ZS-Order-Token دائماً — لا يوضع في الرابط أبداً
+  /// (الروابط تُسجَّل في سجلات الخوادم والوسطاء). POST أولاً، وخادم لا يقبل POST (405) ⇒ GET بالترويسة نفسها.
   Future<StoreOrder> track(int number, String token) async {
+    final h = {'X-ZS-Order-Token': token};
     Map<String, dynamic> r;
     try {
-      r = await client.post('store/track', {'number': number}, {'X-ZS-Order-Token': token});
+      r = await client.post('store/track', {'number': number}, h);
     } on ApiException catch (e) {
       if (e.status != 405) rethrow;
-      r = await client.get('store/track', query: {'number': '$number', 'token': token});
+      r = await client.get('store/track', query: {'number': '$number'}, extraHeaders: h);
     }
     return StoreOrder.fromJson(r['order'] is Map ? Map<String, dynamic>.from(r['order']) : const {});
   }

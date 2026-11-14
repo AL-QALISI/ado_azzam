@@ -8,8 +8,8 @@ analyzer:
     - ios/**
     - web/**
   errors:
-    # نستورد package:flutter/material.dart (لا material_ui) ليُبنى التطبيق على Flutter 3.44 عند سلطان
-    # وعلى الإصدارات الأحدث معاً؛ في 3.47+ يظهر تنبيه «مهجور» لهذا الاستيراد فقط.
+    # نستورد package:flutter/material.dart (المكتبة نفسها في Flutter 3.50 مع تنبيه «مهجور» لصالح material_ui)؛
+    # الانتقال إلى material_ui مؤجل لخطوة مستقلة كي لا يتغيّر كل ملف واجهة في جولة إصلاحات.
     deprecated_member_use: ignore
 
 linter:

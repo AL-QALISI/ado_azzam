@@ -31,6 +31,8 @@ class StoreConfig {
   final double vatRate;
   /// رمز الدولة الفعّال لحقل الجوال (مثل 966 أو 967) — الخادم يطبّع المحلي بنفسه أيضاً
   final String countryCode;
+  /// رقم واتساب المتجر الدولي (أرقام فقط) من «إعدادات المتجر» — فارغ ⇒ لا زر واتساب
+  final String whatsapp;
 
   const StoreConfig({
     this.currency = '',
@@ -47,6 +49,7 @@ class StoreConfig {
     this.maxOrderQty = 500,
     this.vatRate = 0,
     this.countryCode = '',
+    this.whatsapp = '',
   });
 
   /// التوصيل بالنطاقات القائمة يحتاج موقع العميل (lat/lng)
@@ -68,6 +71,7 @@ class StoreConfig {
       maxLineQty: _i(j['max_line_qty'], 99).clamp(1, 99),
       maxOrderQty: _i(j['max_order_qty'], 500),
       vatRate: _d(j['vat_rate']),
+      whatsapp: _s(j['whatsapp'] ?? j['whatsapp_number']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
       countryCode: _s(j['country_code']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
     );
   }
@@ -444,6 +448,8 @@ class Quote {
   final double vatRate;
   final double vatIncluded;
   final String currency;
+  /// الخادم صرّح بأن موقع التوصيل مطلوب (حقل need_location — إن أُرسل)
+  final bool needLocationFlag;
 
   const Quote({
     required this.ok,
@@ -459,7 +465,18 @@ class Quote {
     this.vatRate = 0,
     this.vatIncluded = 0,
     this.currency = '',
+    this.needLocationFlag = false,
   });
+
+  /// هل المانع الوحيد هو «حدّد موقع التوصيل»؟ (وضع «التوصيل القائم» بلا إحداثيات)
+  /// يعتمد need_location إن أرسله الخادم، وإلا يستنتجه: خطأ واحد عام بلا خطأ سطر ولا كوبون، والموقع غير محدد.
+  bool needsLocation({required bool modeNeedsLocation, required bool hasLocation}) {
+    if (needLocationFlag) return true;
+    if (ok || hasLocation || !modeNeedsLocation || type != 'delivery') return false;
+    final lineErr = lines.any((l) => l.error != null);
+    final couponErr = coupon != null && !coupon!.ok;
+    return !lineErr && !couponErr && errors.length == 1;
+  }
 
   factory Quote.fromJson(Map<String, dynamic> j) => Quote(
         ok: _b(j['ok']),
@@ -475,6 +492,7 @@ class Quote {
         vatRate: _d(j['vat_rate']),
         vatIncluded: _d(j['vat_included']),
         currency: _s(j['currency']),
+        needLocationFlag: _b(j['need_location']),
       );
 }
 
@@ -647,7 +665,14 @@ class OtpRequest {
   final String? channel;
   final String? masked;
   final String? devCode;
-  const OtpRequest({this.resendIn = 60, this.channel, this.masked, this.devCode});
-  factory OtpRequest.fromJson(Map<String, dynamic> j) =>
-      OtpRequest(resendIn: _i(j['resend_in'], 60), channel: _sN(j['channel']), masked: _sN(j['masked']), devCode: _sN(j['dev_code']));
+  /// رمز القناة (whatsapp | sms | ...) — يُترجم في الواجهة؛ channel تسمية الخادم العربية احتياطاً
+  final String? method;
+  const OtpRequest({this.resendIn = 60, this.channel, this.masked, this.devCode, this.method});
+  factory OtpRequest.fromJson(Map<String, dynamic> j) => OtpRequest(
+        resendIn: _i(j['resend_in'], 60),
+        channel: _sN(j['channel']),
+        masked: _sN(j['masked']),
+        devCode: _sN(j['dev_code']),
+        method: _sN(j['method']),
+      );
 }

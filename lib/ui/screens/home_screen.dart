@@ -32,7 +32,8 @@ String rowRoute(HomeRow r) {
     case 'best':
       return '/products?sort=best';
     case 'new':
-      return '/products?new=1';
+      // صف «وصل حديثاً» يرتّب الجديد أولاً ثم الأحدث (لا يقتصر على is_new) ⇒ «الأحدث» بلا فلتر
+      return '/products?sort=newest';
     default:
       return '';
   }

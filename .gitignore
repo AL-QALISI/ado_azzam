@@ -6,8 +6,6 @@ build/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
-# pubspec.lock غير ملتزم عمداً: يُحلّ على جهاز سلطان حسب إصدار Flutter عنده
-pubspec.lock
 doc/api/
 
 # IDE
