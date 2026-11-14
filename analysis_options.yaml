@@ -1,0 +1,18 @@
+# قواعد التحليل: flutter_lints الموصى بها.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+  errors:
+    # نستورد package:flutter/material.dart (لا material_ui) ليُبنى التطبيق على Flutter 3.44 عند سلطان
+    # وعلى الإصدارات الأحدث معاً؛ في 3.47+ يظهر تنبيه «مهجور» لهذا الاستيراد فقط.
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    avoid_print: true
