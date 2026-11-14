@@ -30,9 +30,11 @@ int? _qty1N(dynamic v) => v == null ? null : _qty1(v);
 class QtyRule {
   final int min;
   final int step;
+  /// [min] ليست من مضاعفات [step] ⇒ تُقرَّب لأعلى إلى أقرب مضاعف (الحد 5 والخطوة 6 ⇒ 6).
+  /// الخادم يمنع ذلك أصلاً؛ هذا احتياط كي لا يعرض التطبيق كميات مثل 5، 11، 17.
   const QtyRule({int min = 1, int step = 1})
-      : min = min < 1 ? 1 : min,
-        step = step < 1 ? 1 : step;
+      : step = step < 1 ? 1 : step,
+        min = step <= 1 ? (min < 1 ? 1 : min) : (((min < 1 ? 1 : min) + step - 1) ~/ step) * step;
 
   static const none = QtyRule();
 

@@ -69,7 +69,9 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                       ),
                     ),
                     if (!s.loggedIn)
-                      Flexible(
+                      // ملتصق بالطرف بعرضه الطبيعي كما كان، ومع الخط المكبّر لا يتجاوز 40% من الشاشة ويلتف نصه
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
                         child: FilledButton(
                           key: const Key('login-btn'),
                           style: FilledButton.styleFrom(backgroundColor: cs.secondary, foregroundColor: AppColors.textPrimary),

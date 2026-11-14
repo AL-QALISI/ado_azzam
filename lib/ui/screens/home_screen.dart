@@ -55,7 +55,7 @@ class HomeScreen extends ConsumerWidget {
     ref.listen<AsyncValue<HomeData>>(homeProvider, (_, next) {
       final h = next.value;
       if (h == null) return;
-      notifyQtyRaised(context, tr, ref.read(cartProvider.notifier).applyCardRules([for (final r in h.rows) ...r.products]));
+      notifyQtyAdjusted(context, tr, ref.read(cartProvider.notifier).applyCardRules([for (final r in h.rows) ...r.products]));
     });
 
     Future<void> refresh() async {
@@ -223,7 +223,7 @@ class _CategoryStrip extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     return SizedBox(
       // 104 بالخط العادي، ويطول سطر الاسم مع تكبير خط الجوال كي لا يتجاوز
-      height: 78 + MediaQuery.textScalerOf(context).scale(26),
+      height: 104 + (textScaleFactorOf(context) > 1 ? (textScaleFactorOf(context) - 1) * 26 : 0),
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,

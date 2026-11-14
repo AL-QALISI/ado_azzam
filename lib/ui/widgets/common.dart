@@ -187,6 +187,35 @@ class PriceTag extends ConsumerWidget {
   }
 }
 
+/// نسبة تكبير خط الجوال مقيسة على نص 14 (تصلح للتكبير غير الخطي في أندرويد 14،
+/// حيث تكبر الخطوط الصغيرة أكثر من الكبيرة): 1.0 بالخط العادي.
+double textScaleFactorOf(BuildContext context) => MediaQuery.textScalerOf(context).scale(14) / 14;
+
+/// الخط مكبّر بوضوح (> 130%) ⇒ بعض الصفوف تبدّل تخطيطها لتلتف بدل أن تتجاوز
+bool isLargeText(BuildContext context) => textScaleFactorOf(context) > 1.3;
+
+/// صف «محتوى يبدأ + عنصر في الطرف» (مبلغ، زر): العنصر بعرضه الطبيعي ملتصقاً بالطرف كما كان،
+/// لكن لا يتجاوز [maxFraction] من عرض الصف — مع الخط المكبّر يلتف نصه بدل أن يتجاوز الصف.
+/// (لا Flexible بجانب Expanded: ذلك يقسم الصف نصفين فينتقل العنصر لوسطه بالخط العادي.)
+class EndRow extends StatelessWidget {
+  const EndRow({super.key, required this.start, required this.end, this.maxFraction = 0.6, this.gap = 0});
+  final Widget start;
+  final Widget end;
+  final double maxFraction;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (_, box) => Row(
+          children: [
+            Expanded(child: start),
+            if (gap > 0) SizedBox(width: gap),
+            ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * maxFraction), child: end),
+          ],
+        ),
+      );
+}
+
 /// نص صغير تحت السعر: «أقل كمية: 12 قطعة» و/أو «تُباع بمضاعفات 6» (لا يظهر بالقاعدة الافتراضية)
 class QtyRuleHint extends ConsumerWidget {
   const QtyRuleHint({super.key, required this.rule, this.fontSize = 13});
@@ -231,16 +260,16 @@ class WholesaleNotice extends ConsumerWidget {
   }
 }
 
-/// إشعار رفع كمية أسطر في السلة إلى أقرب كمية مسموحة (بعد تحديث بيانات المنتج)
-void notifyQtyRaised(BuildContext context, Tr tr, List<CartLine> raised) {
-  if (raised.isEmpty || !context.mounted) return;
-  final text = [for (final l in raised) tr.t('cart.qty_raised', {'name': tr.pick(l.name, l.nameEn), 'n': l.qty})].join('\n');
-  showSnack(context, text);
-}
+/// نص الإشعار الواحد لأي تعديل على كمية السلة حسب قواعد البيع (أقل كمية، الخطوة، سقف السطر)
+String qtyAdjustedText(Tr tr, List<CartLine> adjusted) =>
+    [for (final l in adjusted) tr.t('cart.qty_adjusted', {'name': tr.pick(l.name, l.nameEn), 'n': l.qty})].join('\n');
 
-/// إشعار قصّ كمية أسطر في السلة المحفوظة إلى سقف السطر (store/config.max_line_qty)
-String qtyTrimmedText(Tr tr, List<CartLine> trimmed) =>
-    [for (final l in trimmed) tr.t('cart.qty_trimmed', {'name': tr.pick(l.name, l.nameEn), 'n': l.qty})].join('\n');
+/// إشعار تعديل كمية أسطر في السلة (بعد تحديث بيانات المنتج أو الإعدادات).
+/// showSnack يخفي الإشعار السابق أولاً ⇒ إن عُدّل السطر مرتين متتاليتين يبقى ظاهراً الأخير فقط.
+void notifyQtyAdjusted(BuildContext context, Tr tr, List<CartLine> adjusted) {
+  if (adjusted.isEmpty || !context.mounted) return;
+  showSnack(context, qtyAdjustedText(tr, adjusted));
+}
 
 class StarsRow extends StatelessWidget {
   const StarsRow({super.key, required this.rating, this.size = 14, this.count});

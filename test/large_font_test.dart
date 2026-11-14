@@ -1,11 +1,14 @@
-// خط الجوال 200% (textScaleFactor = 2): الشاشات الأساسية الخمس بالعربية والإنجليزية بلا أي خطأ overflow.
+// خط الجوال 200% (textScaleFactor = 2): الشاشات الأساسية (الرئيسية، المنتج، السلة، إتمام الطلب، الحساب،
+// المنتجات شبكةً وقائمةً، التصنيفات، طلباتي، العناوين، المفضلة) بالعربية والإنجليزية بلا أي خطأ overflow.
 // أي RenderFlex overflow يُسجَّل خطأً في FlutterError فيُفشل الاختبار تلقائياً؛ هنا نجمعها كلها
 // ونطبعها بمواضعها كي تكون رسالة الفشل مفيدة.
 import 'dart:convert';
 
+import 'package:abu_azzam/data/vault.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fixtures.dart';
 import 'support/harness.dart';
 
 const _cart = [
@@ -46,13 +49,55 @@ Future<void> _scrollThrough(WidgetTester tester) async {
   }
 }
 
+final _customer = jsonEncode({
+  'name': 'سالم عبدالله',
+  'phone': '0551112222',
+  'phone_verified': true,
+  'store_favorites': [7, 9],
+  'addresses': [
+    {'id': 4, 'label': 'المنزل', 'district': 'الصفا', 'details': 'شارع 10، بجوار المسجد الكبير', 'lat': 21.5, 'lng': 39.2, 'default': true},
+    {'id': 5, 'label': 'العمل', 'district': 'الروضة', 'details': 'برج الأعمال، الدور 7', 'lat': 21.6, 'lng': 39.1, 'default': false},
+  ],
+});
+
+/// خادم وهمي فيه كل ما تحتاجه الشاشات: قائمة المنتجات، والمفضلة، وطلباتي
+FakeStore _store() => FakeStore()
+  ..overrides['store/products'] = {
+    'ok': true,
+    'products': [shoeCard, bagCard, shoeCard],
+    'meta': {'page': 1, 'per_page': 20, 'total': 3, 'last_page': 1},
+  }
+  ..overrides['customer/favorites'] = {'ok': true, 'products': [shoeCard, bagCard]}
+  ..overrides['customer/me'] = {'ok': true, 'customer': jsonDecode(_customer)}
+  ..overrides['store/orders'] = {
+    'ok': true,
+    'orders': [orderJson['order'], orderJson['order']],
+  };
+
+/// شاشة في اختبار الخط المكبّر: مسارها، وهل تحتاج الدخول، وخطوة إضافية بعد الفتح
+class _Screen {
+  const _Screen(this.location, {this.loggedIn = false, this.after});
+  final String location;
+  final bool loggedIn;
+  final Future<void> Function(WidgetTester tester)? after;
+}
+
 void main() {
-  const screens = {
-    'الرئيسية': '/home',
-    'المنتج': '/product/7',
-    'السلة': '/cart',
-    'إتمام الطلب': '/checkout',
-    'الحساب': '/account',
+  final screens = <String, _Screen>{
+    'الرئيسية': const _Screen('/home'),
+    'المنتج': const _Screen('/product/7'),
+    'السلة': const _Screen('/cart'),
+    'إتمام الطلب': const _Screen('/checkout'),
+    'الحساب': const _Screen('/account'),
+    'المنتجات (شبكة)': const _Screen('/products?sort=price_desc'),
+    'المنتجات (قائمة)': _Screen('/products?sort=price_desc', after: (tester) async {
+      await tester.tap(find.byKey(const Key('view-toggle')));
+      await tester.pumpAndSettle();
+    }),
+    'التصنيفات': const _Screen('/categories'),
+    'طلباتي': const _Screen('/orders', loggedIn: true),
+    'العناوين': const _Screen('/addresses', loggedIn: true),
+    'المفضلة': const _Screen('/favorites', loggedIn: true),
   };
   for (final lang in ['ar', 'en']) {
     for (final e in screens.entries) {
@@ -60,9 +105,17 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = 2;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final errors = await _collectOverflows(() async {
-          await pumpStoreApp(tester, lang: lang, initialLocation: e.value, prefs: {'cart.v1': jsonEncode(_cart)});
+          await pumpStoreApp(
+            tester,
+            lang: lang,
+            initialLocation: e.value.location,
+            store: _store(),
+            prefs: {'cart.v1': jsonEncode(_cart)},
+            secrets: e.value.loggedIn ? {Vault.kToken: 'dev-1', Vault.kCustomer: _customer} : const {},
+          );
           await tester.pump(const Duration(milliseconds: 400)); // عرض السعر بعد التأخير القصير
           await tester.pumpAndSettle();
+          await e.value.after?.call(tester);
           await _scrollThrough(tester);
         });
         debugPrint(errors.isEmpty ? '' : 'OVERFLOW ${e.key} $lang: ${errors.toSet().join(' | ')}');

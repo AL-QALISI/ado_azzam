@@ -14,9 +14,10 @@ import 'ribbon_badge.dart';
 const double kGridCardTextBase = 112;
 
 /// الزيادة في ارتفاع بطاقة الشبكة بسبب تكبير الخط (0 بالخط العادي ⇒ الشكل الحالي نفسه)
+/// (f − 1) × الأساس، حيث f نسبة التكبير على نص 14 — لا scale(112) لأن التكبير غير خطي في أندرويد 14
 double productCardTextExtra(BuildContext context) {
-  final scaled = MediaQuery.textScalerOf(context).scale(kGridCardTextBase);
-  return scaled > kGridCardTextBase ? scaled - kGridCardTextBase : 0;
+  final f = textScaleFactorOf(context);
+  return f > 1 ? (f - 1) * kGridCardTextBase : 0;
 }
 
 /// شبكة بطاقات المنتجات: نسبة 0.62 بالخط العادي كما كانت، وتطول البطاقة مع تكبير الخط.
@@ -31,8 +32,14 @@ SliverGridDelegate productGridDelegate(BuildContext context, {required double wi
   );
 }
 
-/// ارتفاع بطاقة القائمة: 128 بالخط العادي، ويطول مع تكبير الخط
-double productListTileExtent(BuildContext context) => 128 + MediaQuery.textScalerOf(context).scale(72) - 72;
+/// زيادة ارتفاع بطاقة القائمة لكل ضعف في الخط (الاسم بسطرين + السعر الذي قد يلتف لسطرين)
+const double kListTileTextBase = 200;
+
+/// ارتفاع بطاقة القائمة: 128 بالخط العادي، ويطول مع تكبير الخط (الصورة تبقى بعرض 128)
+double productListTileExtent(BuildContext context) {
+  final f = textScaleFactorOf(context);
+  return 128 + (f > 1 ? (f - 1) * kListTileTextBase : 0);
+}
 
 class FavoriteButton extends ConsumerWidget {
   const FavoriteButton({super.key, required this.productId, this.size = 20, this.filledBackground = true});
@@ -210,7 +217,8 @@ class ProductListTile extends ConsumerWidget {
           height: productListTileExtent(context),
           child: Row(
             children: [
-              AspectRatio(aspectRatio: 1, child: NetImage(p.image)),
+              // عرض ثابت 128 (مربعة بالخط العادي كما كانت)؛ مع الخط المكبّر تطول البطاقة ولا تتسع الصورة على حساب النص
+              SizedBox(width: 128, child: NetImage(p.image)),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.all(10),

@@ -33,7 +33,7 @@ class ProductScreen extends ConsumerWidget {
     ref.listen<AsyncValue<ProductDetail>>(productProvider(id), (_, next) {
       final p = next.value;
       if (p == null) return;
-      notifyQtyRaised(context, ref.read(trProvider), ref.read(cartProvider.notifier).applyProductRules(p));
+      notifyQtyAdjusted(context, ref.read(trProvider), ref.read(cartProvider.notifier).applyProductRules(p));
     });
     return async.when(
       loading: () => Scaffold(appBar: AppBar(), body: const LoadingView()),
@@ -80,6 +80,14 @@ class _ProductViewState extends ConsumerState<_ProductView> {
     return v.maxQty.clamp(0, lineCap);
   }
 
+  /// المتغيّر متوفر لكن لا توجد كمية مسموحة داخل مخزونه وسقف السطر (مثلاً أقل كمية 12 والمتوفر 5)
+  bool get _belowMin {
+    final v = _variant;
+    final soldOut = !p.card.inStock || (v != null && !v.available);
+    if (soldOut || (p.variants.isNotEmpty && v == null)) return false;
+    return _maxQty > 0 && _rule.maxWithin(_maxQty) == null;
+  }
+
   void _add() {
     final tr = ref.read(trProvider);
     final needsChoice = p.variants.isNotEmpty && _variant == null;
@@ -92,7 +100,9 @@ class _ProductViewState extends ConsumerState<_ProductView> {
       showSnack(context, tr.t('product.out_of_stock'), error: true);
       return;
     }
-    ref.read(cartProvider.notifier).add(CartLine(
+    final cart = ref.read(cartProvider.notifier);
+    final before = cart.qtyOf('${p.id}:${v?.id ?? 0}');
+    final after = cart.add(CartLine(
           productId: p.id,
           variantId: v?.id,
           qty: _qty,
@@ -108,10 +118,12 @@ class _ProductViewState extends ConsumerState<_ProductView> {
           qtyStep: _rule.step,
           variantRule: p.variantHasRule(v?.id),
         ));
+    // السطر موجود ولم تتغير كميته ⇒ بلغ أعلى كمية مسموحة (المخزون أو سقف السطر)
+    final maxed = before > 0 && after == before;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(tr.t('product.added')),
+        content: Text(tr.t(maxed ? 'product.max_reached' : 'product.added')),
         action: SnackBarAction(label: tr.t('product.view_cart'), onPressed: () => context.go('/cart')),
       ));
   }
@@ -174,7 +186,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
               Expanded(
                 child: FilledButton.icon(
                   key: const Key('add-to-cart'),
-                  onPressed: (!p.card.inStock || (v != null && !v.available)) ? null : _add,
+                  onPressed: (!p.card.inStock || (v != null && !v.available) || _belowMin) ? null : _add,
                   icon: const Icon(Icons.add_shopping_cart_rounded),
                   label: Text(!p.card.inStock || (v != null && !v.available) ? tr.t('product.out_of_stock') : tr.t('product.add_to_cart')),
                 ),
@@ -201,6 +213,15 @@ class _ProductViewState extends ConsumerState<_ProductView> {
           ? PriceTag(price: v.price, compare: v.comparePrice, size: 20)
           : PriceTag(price: p.card.price, compare: p.card.comparePrice, from: p.variants.length > 1, size: 20),
       if (!rule.isDefault) Padding(padding: const EdgeInsets.only(top: 4), child: QtyRuleHint(rule: rule)),
+      if (_belowMin)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            tr.t('product.below_min', {'stock': _maxQty, 'min': rule.min}),
+            key: const Key('below-min'),
+            style: const TextStyle(color: kSaleRed, fontWeight: FontWeight.w600),
+          ),
+        ),
       if (v != null && v.available && v.maxQty > 0 && v.maxQty <= 5)
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -495,12 +516,17 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
       children: [
         Row(
           children: [
-            Expanded(child: Text(tr.t('review.title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-            Flexible(
-              child: TextButton.icon(
-                onPressed: _write,
-                icon: const Icon(Icons.rate_review_outlined, size: 18),
-                label: Text(tr.t('review.write'), maxLines: 2, overflow: TextOverflow.ellipsis),
+            // الزر ملتصق بالطرف كما كان، ومع الخط المكبّر لا يتجاوز 55% من الصف ويلتف نصه
+            Expanded(
+              child: EndRow(
+                maxFraction: 0.55,
+                start: Text(tr.t('review.title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                end: TextButton.icon(
+                  key: const Key('review-write'),
+                  onPressed: _write,
+                  icon: const Icon(Icons.rate_review_outlined, size: 18),
+                  label: Text(tr.t('review.write'), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
               ),
             ),
           ],
@@ -560,16 +586,20 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Wrap: مع الخط المكبّر ينزل الاسم أو التاريخ لسطر جديد بدل التجاوز
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          StarsRow(rating: r.rating.toDouble()),
-                          Text(r.name ?? tr.t('review.anonymous'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                          if (r.at != null) Text(r.at!, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                        ],
+                      // صف كما كان (التاريخ في الطرف)؛ مع الخط المكبّر لا يتجاوز التاريخ 35% من الصف ويلتف
+                      LayoutBuilder(
+                        builder: (_, box) => Row(
+                          children: [
+                            StarsRow(rating: r.rating.toDouble()),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(r.name ?? tr.t('review.anonymous'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                            if (r.at != null)
+                              ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.35),
+                                child: Text(r.at!, key: const Key('review-date'), textAlign: TextAlign.end, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                              ),
+                          ],
+                        ),
                       ),
                       if (r.body != null) ...[const SizedBox(height: 6), Text(r.body!, style: const TextStyle(height: 1.5))],
                     ],

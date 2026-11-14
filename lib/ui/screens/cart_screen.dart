@@ -36,7 +36,7 @@ class CartScreen extends ConsumerWidget {
       if (q == null) return;
       final cart = ref.read(cartProvider.notifier)..syncMax(q.lines);
       // إن أرسل الخادم min_qty/qty_step في أسطر عرض السعر ⇒ تحديث القاعدة ورفع الكمية المخالفة
-      notifyQtyRaised(context, tr, cart.applyQuoteRules(q.lines));
+      notifyQtyAdjusted(context, tr, cart.applyQuoteRules(q.lines));
     });
 
     return Scaffold(
@@ -171,7 +171,12 @@ class _CartLineCard extends ConsumerWidget {
                     children: [
                       Expanded(child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                       InkWell(
-                        onTap: () => ref.read(cartProvider.notifier).remove(line.key),
+                        key: const Key('line-remove'),
+                        // ✕ يحذف بالتأكيد نفسه الذي يطلبه «−» عند أقل كمية
+                        onTap: () async {
+                          final ok = await confirmDialog(context, tr, tr.t('cart.remove_confirm', {'name': name}));
+                          if (ok) ref.read(cartProvider.notifier).remove(line.key);
+                        },
                         child: Padding(padding: const EdgeInsets.all(2), child: Icon(Icons.close_rounded, size: 20, color: AppColors.textMuted)),
                       ),
                     ],
@@ -194,6 +199,12 @@ class _CartLineCard extends ConsumerWidget {
                       ),
                     ),
                   if (!line.rule.isDefault) Padding(padding: const EdgeInsets.only(top: 2), child: QtyRuleHint(rule: line.rule, fontSize: 12)),
+                  // لا كمية مسموحة داخل المخزون وسقف السطر (والخادم لم يرسل خطأ السطر بعد)
+                  if (q?.error == null && ref.read(cartProvider.notifier).noAllowedQty(line))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(tr.t('cart.qty_unavailable'), key: const Key('qty-unavailable'), style: const TextStyle(color: kSaleRed, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
                   if (q?.error != null)
                     Padding(padding: const EdgeInsets.only(top: 4), child: Text(q!.error!, style: const TextStyle(color: kSaleRed, fontSize: 12.5, fontWeight: FontWeight.w600))),
                   const SizedBox(height: 6),
@@ -340,16 +351,27 @@ class QuoteSummary extends ConsumerWidget {
     final tr = ref.watch(trProvider);
     final q = quote;
     final cur = q.currency.isNotEmpty ? q.currency : ref.watch(currencyProvider);
-    Widget row(String k, String v, {bool bold = false, Color? color, Key? key}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(children: [
-            Expanded(child: Text(k, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, fontSize: bold ? 16 : 14))),
-            // المبلغ لا يُقصّ أبداً: مع الخط المكبّر قد تنزل العملة لسطر ثانٍ
-            Flexible(
-              child: Text(v, key: key, textAlign: TextAlign.end, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w600, fontSize: bold ? 17 : 14, color: color)),
-            ),
-          ]),
-        );
+    Widget row(String k, String v, {bool bold = false, Color? color, Key? key}) {
+      final ks = TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, fontSize: bold ? 16 : 14);
+      final vs = TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w600, fontSize: bold ? 17 : 14, color: color);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: LayoutBuilder(builder: (context, box) {
+          // يتسع البند والمبلغ في سطر واحد (دائماً بالخط العادي) ⇒ الصف كما كان: المبلغ ملتصق بالطرف.
+          // لا يتسعان (خط مكبّر) ⇒ البند في سطره كاملاً، والمبلغ تحته في الطرف — بلا قص ولا التفاف داخل الكلمة.
+          final scaler = MediaQuery.textScalerOf(context);
+          final dir = Directionality.of(context);
+          double w(String t, TextStyle st) => (TextPainter(text: TextSpan(text: t, style: st), textDirection: dir, textScaler: scaler, maxLines: 1)..layout()).width;
+          final fits = w(k, DefaultTextStyle.of(context).style.merge(ks)) + w(v, DefaultTextStyle.of(context).style.merge(vs)) + 12 <= box.maxWidth;
+          final value = Text(v, key: key, textAlign: TextAlign.end, style: vs);
+          if (fits) return Row(children: [Expanded(child: Text(k, style: ks)), value]);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [Text(k, style: ks), Align(alignment: AlignmentDirectional.centerEnd, child: value)],
+          );
+        }),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -426,30 +448,24 @@ class _CheckoutBar extends ConsumerWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: kBorder))),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr.t('summary.total'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                  Text(q == null ? '—' : money(q.total, q.currency.isNotEmpty ? q.currency : cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                ],
-              ),
-            ),
-            if (config != null && !config!.canOrder)
-              Flexible(child: Text(tr.t('cart.view_only_short'), key: const Key('view-only'), textAlign: TextAlign.end, style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700)))
-            else
-            Flexible(
-              child: FilledButton.icon(
-                key: const Key('checkout-btn'),
-                onPressed: can ? () => context.push('/checkout') : null,
-                icon: const Icon(Icons.lock_outline_rounded, size: 18),
-                label: Text(!channelsOn ? tr.t('cart.ordering_off') : tr.t('cart.checkout'), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
-              ),
-            ),
-          ],
+        // الزر ملتصق بالطرف كما كان، ومع الخط المكبّر لا يتجاوز 60% من الصف ويلتف نصه
+        child: EndRow(
+          start: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr.t('summary.total'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              Text(q == null ? '—' : money(q.total, q.currency.isNotEmpty ? q.currency : cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          end: config != null && !config!.canOrder
+              ? Text(tr.t('cart.view_only_short'), key: const Key('view-only'), textAlign: TextAlign.end, style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700))
+              : FilledButton.icon(
+                  key: const Key('checkout-btn'),
+                  onPressed: can ? () => context.push('/checkout') : null,
+                  icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                  label: Text(!channelsOn ? tr.t('cart.ordering_off') : tr.t('cart.checkout'), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                ),
         ),
       ),
     );

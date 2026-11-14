@@ -50,10 +50,11 @@ void main() {
     });
 
     test('fitQty: السقف هو الأقل من المخزون وسقف السطر، مع الخطوة', () {
-      expect(CartNotifier.fitQty(150, QtyRule.none, 0), 150); // بلا مخزون معروف ⇒ 999
-      expect(CartNotifier.fitQty(1500, QtyRule.none, 0), 999);
-      expect(CartNotifier.fitQty(50, QtyRule.none, 2000, lineCap: 20), 20);
-      expect(CartNotifier.fitQty(50, const QtyRule(min: 12, step: 6), 2000, lineCap: 20), 18);
+      expect(CartNotifier.fitQty(150, QtyRule.none, 0, 999), 150); // بلا مخزون معروف ⇒ سقف السطر وحده
+      expect(CartNotifier.fitQty(1500, QtyRule.none, 0, 999), 999);
+      expect(CartNotifier.fitQty(50, QtyRule.none, 2000, 20), 20);
+      expect(CartNotifier.fitQty(50, const QtyRule(min: 12, step: 6), 2000, 20), 18);
+      expect(CartNotifier.fitQty(50, const QtyRule(min: 12, step: 6), 5, 20), isNull); // لا كمية مسموحة داخل الحد
     });
   });
 
@@ -69,7 +70,7 @@ void main() {
       });
       final cart = _container(tester).read(cartProvider);
       expect([for (final l in cart) l.qty], [20, 18, 5]);
-      expect(find.text('خُفّضت كمية «حذاء رياضي» إلى 20، وهو أعلى حد للصنف الواحد\nخُفّضت كمية «هندول أطفال» إلى 18، وهو أعلى حد للصنف الواحد'), findsOneWidget);
+      expect(find.text('عُدّلت كمية «حذاء رياضي» إلى 20 حسب قواعد البيع\nعُدّلت كمية «هندول أطفال» إلى 18 حسب قواعد البيع'), findsOneWidget);
       // محفوظ أيضاً (لا يعود بعد إعادة الفتح)
       final saved = jsonDecode(_container(tester).read(prefsProvider).getString('cart.v1')!) as List;
       expect([for (final x in saved) (x as Map)['qty']], [20, 18, 5]);
@@ -78,7 +79,7 @@ void main() {
     testWidgets('بالإنجليزية: نص الإشعار مترجم', (tester) async {
       final fake = FakeStore()..overrides['store/config'] = _config(20);
       await pumpStoreApp(tester, lang: 'en', store: fake, prefs: {'cart.v1': jsonEncode([_line(qty: 30)])});
-      expect(find.text('Quantity of "Sport shoe" reduced to 20, the maximum per item'), findsOneWidget);
+      expect(find.text('Quantity of "Sport shoe" adjusted to 20 per the sales rules'), findsOneWidget);
     });
 
     testWidgets('غياب max_line_qty ⇒ 999: سطر 150 يبقى، وسطر 1200 ⇒ 999', (tester) async {

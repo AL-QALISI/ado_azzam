@@ -169,7 +169,7 @@ class CartLine {
     return CartLine(
       productId: pid.toInt(),
       variantId: j['variant_id'] is num ? (j['variant_id'] as num).toInt() : null,
-      qty: qty.toInt() < 1 ? 1 : qty.toInt(), // السقف يُطبَّق عند وصول الإعدادات (applyLineCap)
+      qty: qty.toInt() < 1 ? 1 : qty.toInt(), // قواعد البيع وسقف السطر تُطبَّق عند وصول الإعدادات (normalizeAll)
       name: '${j['name'] ?? ''}',
       nameEn: j['name_en'] as String?,
       image: j['image'] as String?,
@@ -177,7 +177,8 @@ class CartLine {
       color: j['color'] as String?,
       colorEn: j['color_en'] as String?,
       colorHex: j['color_hex'] as String?,
-      maxQty: j['max_qty'] is num ? (j['max_qty'] as num).toInt() : kDefaultMaxLineQty,
+      // 99 محفوظ في السلال القديمة كان السقف الثابت السابق لا مخزوناً حقيقياً ⇒ غير معروف (يتحدّث من عرض السعر)
+      maxQty: j['max_qty'] is num && (j['max_qty'] as num).toInt() != 99 ? (j['max_qty'] as num).toInt() : kDefaultMaxLineQty,
       minQty: j['min_qty'] is num && (j['min_qty'] as num) >= 1 ? (j['min_qty'] as num).toInt() : 1,
       qtyStep: j['qty_step'] is num && (j['qty_step'] as num) >= 1 ? (j['qty_step'] as num).toInt() : 1,
       variantRule: j['rule_v'] == true,
@@ -199,48 +200,70 @@ class CartNotifier extends Notifier<List<CartLine>> {
 
   int get count => state.fold(0, (s, l) => s + l.qty);
 
-  /// سقف كمية السطر من store/config.max_line_qty (قبل وصول الإعدادات ⇒ 999)
-  int get _lineCap => ref.read(configProvider).value?.maxLineQty ?? kDefaultMaxLineQty;
+  /// سقف كمية السطر من store/config.max_line_qty: null ما دامت الإعدادات لم تصل بعد
+  /// (تعذّر جلبها ⇒ الافتراضي 999). قواعد البيع لا تُطبَّق على الكميات المحفوظة قبل معرفة السقف،
+  /// فتكون النتيجة واحدة أياً وصل أولاً: بيانات المنتج أو الإعدادات.
+  int? get _lineCapOrNull {
+    final c = ref.read(configProvider);
+    if (c.hasValue) return c.value!.maxLineQty;
+    if (c.hasError) return kDefaultMaxLineQty;
+    return null;
+  }
 
-  /// كمية مسموحة بقاعدة السطر وسقفه: تُرفع لأقرب مضاعف، ولا تتجاوز أكبر كمية مسموحة تحت السقف.
-  /// السقف = الأقل من المخزون [maxQty] (≤ 0 ⇒ غير معروف) وسقف السطر [lineCap].
-  /// السقف أقل من الحد ⇒ الحد نفسه (والخادم يرد بالرسالة). القاعدة الافتراضية ⇒ clamp(1, cap) كالسابق.
-  static int fitQty(int qty, QtyRule rule, int maxQty, {int lineCap = kDefaultMaxLineQty}) {
+  int get _lineCap => _lineCapOrNull ?? kDefaultMaxLineQty;
+
+  /// أقرب كمية مسموحة داخل الحدود — الدالة الوحيدة لكل المسارات (الإضافة، العداد، قواعد المنتج، سقف السطر):
+  /// تُقرَّب [qty] لأعلى لأقرب كمية مسموحة بالقاعدة، فإن تجاوزت الحد فأكبر كمية مسموحة تحته.
+  /// الحد = الأقل من المخزون [maxQty] (≤ 0 ⇒ غير معروف) و[lineCap].
+  /// null ⇒ لا توجد كمية مسموحة أصلاً داخل الحد (مثلاً أقل كمية 12 والحد 5): يُترك السطر ويظهر خطأ السطر.
+  static int? fitQty(int qty, QtyRule rule, int maxQty, int lineCap) {
     final stock = maxQty > 0 ? maxQty : kDefaultMaxLineQty;
     final cap = stock < lineCap ? stock : lineCap;
-    final n = rule.normalize(qty);
     final top = rule.maxWithin(cap);
-    if (top == null) return rule.min;
+    if (top == null) return null;
+    final n = rule.normalize(qty);
     return n > top ? top : n;
   }
 
-  /// إضافة (أو زيادة سطر موجود) بحدّ المتوفر الذي أرسله الخادم وبقاعدة الكمية
-  void add(CartLine line) {
+  /// هل لا توجد كمية مسموحة لهذا السطر داخل مخزونه وسقف السطر؟ (تظهر رسالة في السطر)
+  bool noAllowedQty(CartLine l) => fitQty(l.qty, l.rule, l.maxQty, _lineCap) == null;
+
+  /// إضافة (أو زيادة سطر موجود) بحدّ المتوفر الذي أرسله الخادم وبقاعدة الكمية.
+  /// يرجع الكمية الجديدة للسطر (تساوي القديمة ⇒ بلغ أعلى كمية مسموحة).
+  int add(CartLine line) {
     final i = state.indexWhere((l) => l.key == line.key);
+    final int qty;
     if (i >= 0) {
       final cur = state[i];
+      qty = fitQty(cur.qty + line.qty, line.rule, line.maxQty, _lineCap) ?? cur.qty;
       final next = [...state];
-      next[i] = cur.copyWith(qty: fitQty(cur.qty + line.qty, line.rule, line.maxQty, lineCap: _lineCap), maxQty: line.maxQty, rule: line.rule, variantRule: line.variantRule);
+      next[i] = cur.copyWith(qty: qty, maxQty: line.maxQty, rule: line.rule, variantRule: line.variantRule);
       state = next;
     } else {
-      state = [...state, line.copyWith(qty: fitQty(line.qty, line.rule, line.maxQty, lineCap: _lineCap))];
+      qty = fitQty(line.qty, line.rule, line.maxQty, _lineCap) ?? line.rule.min;
+      state = [...state, line.copyWith(qty: qty)];
     }
     _save();
+    return qty;
   }
+
+  /// كمية السطر الحالية لمفتاحه (0 إن لم يكن في السلة)
+  int qtyOf(String key) => state.where((l) => l.key == key).firstOrNull?.qty ?? 0;
 
   void setQty(String key, int qty) {
     if (qty <= 0) return remove(key);
     state = [
       for (final l in state)
-        if (l.key == key) l.copyWith(qty: fitQty(qty, l.rule, l.maxQty, lineCap: _lineCap)) else l
+        if (l.key == key) l.copyWith(qty: fitQty(qty, l.rule, l.maxQty, _lineCap) ?? l.qty) else l
     ];
     _save();
   }
 
-  /// يحدّث قاعدة الكمية لأسطر منتج من بياناته الأحدث، ويرفع أي كمية مخالفة لأقرب كمية مسموحة.
+  /// يحدّث قاعدة الكمية لأسطر منتج من بياناته الأحدث، ثم يعدّل أي كمية مخالفة بـ[fitQty].
   /// [ruleOf] يرجع قاعدة المتغيّر (أو المنتج)، و[fromVariant] هل هي خاصة بالمتغيّر.
   /// [productLevelOnly]: من بطاقات القوائم (لا تعرف المتغيّرات) ⇒ لا تمس سطراً قاعدته من متغيّره.
-  /// يرجع الأسطر التي رُفعت كميتها (للإشعار).
+  /// قبل وصول الإعدادات تُحفظ القاعدة فقط، والتعديل يتم في [normalizeAll] عند وصولها.
+  /// يرجع الأسطر التي عُدّلت كميتها (للإشعار).
   List<CartLine> applyRules(
     int productId,
     QtyRule Function(int? variantId) ruleOf, {
@@ -249,16 +272,15 @@ class CartNotifier extends Notifier<List<CartLine>> {
   }) {
     final raised = <CartLine>[];
     var changed = false;
+    final cap = _lineCapOrNull;
     final next = [
       for (final l in state)
         () {
           if (l.productId != productId || (productLevelOnly && l.variantRule)) return l;
           final r = ruleOf(l.variantId);
           final fv = fromVariant?.call(l.variantId) ?? false;
-          // الرفع لأقرب كمية مسموحة لا يتجاوز سقف السطر (إلا إن كان السقف أقل من الحد نفسه)
-          var q = r.allows(l.qty) ? l.qty : r.normalize(l.qty);
-          final top = r.maxWithin(_lineCap);
-          if (top != null && q > top && q != l.qty) q = top < l.qty ? l.qty : top;
+          // المخزون لا يدخل هنا (قد يكون قديماً، والخادم يتحقق منه)؛ القاعدة وسقف السطر فقط
+          final q = cap == null ? l.qty : (fitQty(l.qty, r, 0, cap) ?? l.qty);
           if (r == l.rule && q == l.qty && fv == l.variantRule) return l;
           changed = true;
           final u = l.copyWith(qty: q, rule: r, variantRule: fv);
@@ -294,27 +316,26 @@ class CartNotifier extends Notifier<List<CartLine>> {
   bool _lineVariantRule(int productId, int? variantId) =>
       state.where((l) => l.productId == productId && (l.variantId ?? 0) == (variantId ?? 0)).firstOrNull?.variantRule ?? false;
 
-  /// يقصّ أي سطر كميته أكبر من سقف السطر [cap] (store/config.max_line_qty) إلى أكبر كمية مسموحة تحته.
-  /// إن كان السقف أقل من أقل كمية للصنف (إعداد متعارض) يبقى السطر على الحد ويرد الخادم بالرسالة.
-  /// يرجع الأسطر التي خُفّضت (للإشعار).
-  List<CartLine> applyLineCap(int cap) {
-    final trimmed = <CartLine>[];
+  /// عند وصول الإعدادات: كل سطر بـ[fitQty] بقاعدته المحفوظة وسقف السطر [cap] (store/config.max_line_qty).
+  /// لا كمية مسموحة أصلاً (السقف أقل من أقل كمية) ⇒ يُترك السطر ويظهر خطأ السطر.
+  /// يرجع الأسطر التي عُدّلت (للإشعار).
+  List<CartLine> normalizeAll(int cap) {
+    final adjusted = <CartLine>[];
     final next = [
       for (final l in state)
         () {
-          if (l.qty <= cap) return l;
-          final q = l.rule.maxWithin(cap) ?? l.rule.min;
-          if (q >= l.qty) return l;
+          final q = fitQty(l.qty, l.rule, 0, cap) ?? l.qty;
+          if (q == l.qty) return l;
           final u = l.copyWith(qty: q);
-          trimmed.add(u);
+          adjusted.add(u);
           return u;
         }()
     ];
-    if (trimmed.isNotEmpty) {
+    if (adjusted.isNotEmpty) {
       state = next;
       _save();
     }
-    return trimmed;
+    return adjusted;
   }
 
   /// من تفاصيل المنتج (store/products/{id})

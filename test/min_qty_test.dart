@@ -124,7 +124,8 @@ void main() {
       final c = ProductCard.fromJson(Map<String, dynamic>.from(_hindolCard));
       expect(c.qtyRule, const QtyRule(min: 12, step: 6));
       expect(ProductCard.fromJson({'id': 1, 'min_qty': 0, 'qty_step': -3}).qtyRule, QtyRule.none);
-      expect(ProductCard.fromJson({'id': 1, 'min_qty': 'abc', 'qty_step': '6'}).qtyRule, const QtyRule(min: 1, step: 6));
+      // الحد غير صالح ⇒ 1، ثم يُقرَّب لأعلى إلى أقرب مضاعف للخطوة ⇒ 6
+      expect(ProductCard.fromJson({'id': 1, 'min_qty': 'abc', 'qty_step': '6'}).qtyRule.min, 6);
     });
 
     test('حقول المتغيّر تتقدّم على حقول المنتج (كل حقل وحده)', () {
@@ -190,9 +191,9 @@ void main() {
       expect(QtyRule.none.next(1), 2);
       expect(QtyRule.none.prev(3), 2);
       expect(QtyRule.none.prev(1), 1);
-      expect(CartNotifier.fitQty(7, QtyRule.none, 3), 3); // clamp(1, cap) كالسابق
-      expect(CartNotifier.fitQty(14, r, 100), 18);
-      expect(CartNotifier.fitQty(40, r, 29), 24);
+      expect(CartNotifier.fitQty(7, QtyRule.none, 3, 999), 3); // clamp(1, cap) كالسابق
+      expect(CartNotifier.fitQty(14, r, 100, 999), 18);
+      expect(CartNotifier.fitQty(40, r, 29, 999), 24);
     });
   });
 
@@ -270,7 +271,7 @@ void main() {
       final line = _container(tester).read(cartProvider).single;
       expect(line.qty, 12);
       expect(line.rule, const QtyRule(min: 12, step: 6));
-      expect(find.text('رُفعت كمية «هندول أطفال» إلى 12 حسب أقل كمية للشراء'), findsOneWidget);
+      expect(find.text('عُدّلت كمية «هندول أطفال» إلى 12 حسب قواعد البيع'), findsOneWidget);
     });
 
     testWidgets('كمية خارج الخطوة (14) ⇒ 18', (tester) async {
@@ -282,7 +283,7 @@ void main() {
         prefs: {'cart.v1': jsonEncode([_cartLine(qty: 14)])},
       );
       expect(_container(tester).read(cartProvider).single.qty, 18);
-      expect(find.text('Quantity of "Kids hindol" raised to 18 (minimum order quantity)'), findsOneWidget);
+      expect(find.text('Quantity of "Kids hindol" adjusted to 18 per the sales rules'), findsOneWidget);
     });
 
     testWidgets('بطاقات الرئيسية تحمل min_qty ⇒ الرفع من الرئيسية', (tester) async {

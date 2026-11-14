@@ -63,6 +63,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         _meta = page.meta;
         _loading = false;
       });
+      _syncCartRules(page.products);
     } catch (e) {
       if (!mounted || seq != _seq) return;
       setState(() {
@@ -71,6 +72,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       });
     }
   }
+
+  /// بطاقات store/products تحمل min_qty/qty_step للمنتج ⇒ تحديث قواعد الأسطر المحفوظة في السلة
+  void _syncCartRules(List<ProductCard> cards) =>
+      notifyQtyAdjusted(context, ref.read(trProvider), ref.read(cartProvider.notifier).applyCardRules(cards));
 
   Future<void> _loadMore() async {
     if (_loading || _loadingMore || !_meta.hasMore || _error != null) return;
@@ -84,6 +89,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         _items.addAll(page.products.where((p) => !ids.contains(p.id)));
         _meta = page.meta;
       });
+      _syncCartRules(page.products);
     } catch (e) {
       if (mounted) showSnack(context, errorText(ref.read(trProvider), e), error: true);
     } finally {
@@ -259,32 +265,40 @@ class _Toolbar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
+    final sortBtn = TextButton.icon(key: const Key('sort-btn'), onPressed: onSort, icon: const Icon(Icons.sort_rounded, size: 20), label: Text(tr.t('sort.$sort')));
+    final filterBtn = TextButton.icon(
+      key: const Key('filter-btn'),
+      onPressed: onFilter,
+      icon: Badge(isLabelVisible: filters > 0, label: Text('$filters'), child: const Icon(Icons.tune_rounded, size: 20)),
+      label: Text(tr.t('filter.title')),
+    );
+    final toggle = IconButton(
+      key: const Key('view-toggle'),
+      tooltip: grid ? tr.t('products.view_list') : tr.t('products.view_grid'),
+      onPressed: onToggleView,
+      icon: Icon(grid ? Icons.view_list_rounded : Icons.grid_view_rounded),
+    );
+    final count = total == null ? null : Text(tr.t('products.count', {'n': total}), overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5));
     return Material(
       color: AppColors.surface,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          children: [
-            TextButton.icon(key: const Key('sort-btn'), onPressed: onSort, icon: const Icon(Icons.sort_rounded, size: 20), label: Text(tr.t('sort.$sort'))),
-            TextButton.icon(
-              key: const Key('filter-btn'),
-              onPressed: onFilter,
-              icon: Badge(isLabelVisible: filters > 0, label: Text('$filters'), child: const Icon(Icons.tune_rounded, size: 20)),
-              label: Text(tr.t('filter.title')),
-            ),
-            const Spacer(),
-            if (total != null)
-              Flexible(
-                child: Text(tr.t('products.count', {'n': total}), overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+        // بالخط العادي الصف نفسه كما كان؛ مع الخط المكبّر تلتف العناصر لسطر ثانٍ بدل أن تتجاوز
+        child: isLargeText(context)
+            ? Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [sortBtn, filterBtn, ?count, toggle],
+              )
+            : Row(
+                children: [
+                  sortBtn,
+                  filterBtn,
+                  const Spacer(),
+                  if (count != null) Flexible(child: count),
+                  toggle,
+                ],
               ),
-            IconButton(
-              key: const Key('view-toggle'),
-              tooltip: grid ? tr.t('products.view_list') : tr.t('products.view_grid'),
-              onPressed: onToggleView,
-              icon: Icon(grid ? Icons.view_list_rounded : Icons.grid_view_rounded),
-            ),
-          ],
-        ),
       ),
     );
   }
