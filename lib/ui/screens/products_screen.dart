@@ -211,7 +211,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               SliverPadding(
                 padding: const EdgeInsets.all(12),
                 sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.62),
+                  gridDelegate: productGridDelegate(context, width: box.maxWidth - 24, cols: cols),
                   delegate: SliverChildBuilderDelegate((_, i) => ProductGridCard(product: _items[i]), childCount: _items.length),
                 ),
               ),
@@ -226,7 +226,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             SliverPadding(
               padding: const EdgeInsets.all(12),
               sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 128),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: productListTileExtent(context)),
                 delegate: SliverChildBuilderDelegate((_, i) => ProductListTile(product: _items[i]), childCount: _items.length),
               ),
             ),

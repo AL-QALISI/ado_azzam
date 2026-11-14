@@ -69,11 +69,13 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                       ),
                     ),
                     if (!s.loggedIn)
-                      FilledButton(
-                        key: const Key('login-btn'),
-                        style: FilledButton.styleFrom(backgroundColor: cs.secondary, foregroundColor: AppColors.textPrimary),
-                        onPressed: () => context.push('/login'),
-                        child: Text(tr.t('account.login')),
+                      Flexible(
+                        child: FilledButton(
+                          key: const Key('login-btn'),
+                          style: FilledButton.styleFrom(backgroundColor: cs.secondary, foregroundColor: AppColors.textPrimary),
+                          onPressed: () => context.push('/login'),
+                          child: Text(tr.t('account.login'), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+                        ),
                       ),
                   ],
                 ),
@@ -300,9 +302,9 @@ class FavoritesScreen extends ConsumerWidget {
                 return RefreshIndicator(
                   onRefresh: () async => ref.invalidate(favoritesListProvider),
                   child: LayoutBuilder(
-                    builder: (_, box) => GridView.builder(
+                    builder: (context, box) => GridView.builder(
                       padding: const EdgeInsets.all(12),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: gridColumns(box.maxWidth), mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: 0.62),
+                      gridDelegate: productGridDelegate(context, width: box.maxWidth - 24, cols: gridColumns(box.maxWidth)),
                       itemCount: list.length,
                       itemBuilder: (_, i) => ProductGridCard(product: list[i]),
                     ),

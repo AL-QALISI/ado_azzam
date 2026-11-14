@@ -344,7 +344,10 @@ class QuoteSummary extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
             Expanded(child: Text(k, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500, fontSize: bold ? 16 : 14))),
-            Text(v, key: key, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w600, fontSize: bold ? 17 : 14, color: color)),
+            // المبلغ لا يُقصّ أبداً: مع الخط المكبّر قد تنزل العملة لسطر ثانٍ
+            Flexible(
+              child: Text(v, key: key, textAlign: TextAlign.end, style: TextStyle(fontWeight: bold ? FontWeight.w900 : FontWeight.w600, fontSize: bold ? 17 : 14, color: color)),
+            ),
           ]),
         );
     return Column(
@@ -438,11 +441,13 @@ class _CheckoutBar extends ConsumerWidget {
             if (config != null && !config!.canOrder)
               Flexible(child: Text(tr.t('cart.view_only_short'), key: const Key('view-only'), textAlign: TextAlign.end, style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700)))
             else
-            FilledButton.icon(
-              key: const Key('checkout-btn'),
-              onPressed: can ? () => context.push('/checkout') : null,
-              icon: const Icon(Icons.lock_outline_rounded, size: 18),
-              label: Text(!channelsOn ? tr.t('cart.ordering_off') : tr.t('cart.checkout')),
+            Flexible(
+              child: FilledButton.icon(
+                key: const Key('checkout-btn'),
+                onPressed: can ? () => context.push('/checkout') : null,
+                icon: const Icon(Icons.lock_outline_rounded, size: 18),
+                label: Text(!channelsOn ? tr.t('cart.ordering_off') : tr.t('cart.checkout'), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+              ),
             ),
           ],
         ),

@@ -1,4 +1,5 @@
 // عناصر مشتركة: صورة الشبكة، حالات التحميل/الخطأ/الفراغ، السعر، الشعار، زر واتساب، شبكة متجاوبة.
+import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -12,13 +13,19 @@ import '../../data/models.dart';
 import '../../i18n/strings.dart';
 import '../../state/providers.dart';
 
+/// تلميحات المطوّر (مثل «ابنِ التطبيق بـ API_ORIGIN وSITE_KEY») تظهر في نسخة التطوير فقط.
+/// نسخة الإصدار لا تعرض للعميل أي تفاصيل برمجية. قابلة للتغيير في الاختبارات لتجربة الحالتين.
+@visibleForTesting
+bool showDevHints = kDebugMode;
+
 /// نص الخطأ للعرض: رسالة الخادم كما هي، وإلا رسالة عامة مترجمة حسب النوع
 String errorText(Tr tr, Object e) {
   if (e is ApiException) {
     if (e.message != null && e.message!.trim().isNotEmpty) return e.message!;
     switch (e.kind) {
       case ApiErrorKind.notConfigured:
-        return tr.t('err.not_configured');
+        // العميل: «المتجر غير متاح حالياً»؛ المطوّر: كيف يربط التطبيق بالخادم (بلا مسارات ملفات)
+        return tr.t(showDevHints ? 'err.not_configured_dev' : 'err.not_configured');
       case ApiErrorKind.offline:
         return tr.t('err.offline');
       case ApiErrorKind.timeout:

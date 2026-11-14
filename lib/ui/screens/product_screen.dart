@@ -496,7 +496,13 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
         Row(
           children: [
             Expanded(child: Text(tr.t('review.title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-            TextButton.icon(onPressed: _write, icon: const Icon(Icons.rate_review_outlined, size: 18), label: Text(tr.t('review.write'))),
+            Flexible(
+              child: TextButton.icon(
+                onPressed: _write,
+                icon: const Icon(Icons.rate_review_outlined, size: 18),
+                label: Text(tr.t('review.write'), maxLines: 2, overflow: TextOverflow.ellipsis),
+              ),
+            ),
           ],
         ),
         if (total > 0)
@@ -554,11 +560,14 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      // Wrap: مع الخط المكبّر ينزل الاسم أو التاريخ لسطر جديد بدل التجاوز
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           StarsRow(rating: r.rating.toDouble()),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(r.name ?? tr.t('review.anonymous'), style: const TextStyle(fontWeight: FontWeight.w600))),
+                          Text(r.name ?? tr.t('review.anonymous'), style: const TextStyle(fontWeight: FontWeight.w600)),
                           if (r.at != null) Text(r.at!, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                         ],
                       ),

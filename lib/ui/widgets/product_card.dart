@@ -9,6 +9,31 @@ import '../../state/providers.dart';
 import 'common.dart';
 import 'ribbon_badge.dart';
 
+/// ارتفاع منطقة النص في بطاقة الشبكة بالخط العادي (الماركة + الاسم بسطرين + السعر + النجوم).
+/// مع تكبير خط الجوال تطول البطاقة بقدر زيادة هذه المنطقة، فتبقى الصورة بمقاسها ولا يتجاوز النص.
+const double kGridCardTextBase = 112;
+
+/// الزيادة في ارتفاع بطاقة الشبكة بسبب تكبير الخط (0 بالخط العادي ⇒ الشكل الحالي نفسه)
+double productCardTextExtra(BuildContext context) {
+  final scaled = MediaQuery.textScalerOf(context).scale(kGridCardTextBase);
+  return scaled > kGridCardTextBase ? scaled - kGridCardTextBase : 0;
+}
+
+/// شبكة بطاقات المنتجات: نسبة 0.62 بالخط العادي كما كانت، وتطول البطاقة مع تكبير الخط.
+/// [width] عرض الشبكة بعد الهوامش.
+SliverGridDelegate productGridDelegate(BuildContext context, {required double width, required int cols, double spacing = 10}) {
+  final tile = (width - spacing * (cols - 1)) / cols;
+  return SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: cols,
+    mainAxisSpacing: spacing,
+    crossAxisSpacing: spacing,
+    mainAxisExtent: tile / 0.62 + productCardTextExtra(context),
+  );
+}
+
+/// ارتفاع بطاقة القائمة: 128 بالخط العادي، ويطول مع تكبير الخط
+double productListTileExtent(BuildContext context) => 128 + MediaQuery.textScalerOf(context).scale(72) - 72;
+
 class FavoriteButton extends ConsumerWidget {
   const FavoriteButton({super.key, required this.productId, this.size = 20, this.filledBackground = true});
   final int productId;
@@ -55,7 +80,14 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(color: look.bg, borderRadius: BorderRadius.circular(6)),
-        child: Text(text, textDirection: text.startsWith('-') ? TextDirection.ltr : null, style: TextStyle(color: look.fg, fontSize: 11, fontWeight: FontWeight.w800)),
+        // شارة صغيرة فوق الصورة: تكبيرها محدود محلياً بـ ×1.3 (مثل شريط «جديد») كي لا تغطي الصورة
+        child: Text(
+          text,
+          maxLines: 1,
+          textDirection: text.startsWith('-') ? TextDirection.ltr : null,
+          textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+          style: TextStyle(color: look.fg, fontSize: 11, fontWeight: FontWeight.w800),
+        ),
       );
 }
 
@@ -175,7 +207,7 @@ class ProductListTile extends ConsumerWidget {
       child: InkWell(
         onTap: () => context.push('/product/${p.id}'),
         child: SizedBox(
-          height: 128,
+          height: productListTileExtent(context),
           child: Row(
             children: [
               AspectRatio(aspectRatio: 1, child: NetImage(p.image)),
@@ -214,7 +246,7 @@ class ProductStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 268,
+      height: 268 + productCardTextExtra(context),
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,

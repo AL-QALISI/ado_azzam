@@ -222,7 +222,8 @@ class _CategoryStrip extends ConsumerWidget {
     final tr = ref.watch(trProvider);
     final cs = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 104,
+      // 104 بالخط العادي، ويطول سطر الاسم مع تكبير خط الجوال كي لا يتجاوز
+      height: 78 + MediaQuery.textScalerOf(context).scale(26),
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
