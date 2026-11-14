@@ -71,7 +71,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                     if (!s.loggedIn)
                       FilledButton(
                         key: const Key('login-btn'),
-                        style: FilledButton.styleFrom(backgroundColor: cs.secondary, foregroundColor: const Color(0xFF1B1B1B)),
+                        style: FilledButton.styleFrom(backgroundColor: cs.secondary, foregroundColor: AppColors.textPrimary),
                         onPressed: () => context.push('/login'),
                         child: Text(tr.t('account.login')),
                       ),
@@ -205,12 +205,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Center(child: BrandLogo(size: 72)),
-            const SizedBox(height: 14),
+            const Center(child: BrandLogo(size: 96)),
+            const SizedBox(height: 8),
+            Text(tr.t('brand.name'), key: const Key('login-brand-name'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.primary, height: 1.3)),
+            Text(tr.t('brand.tagline'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+            const SizedBox(height: 18),
             Text(tr.t('login.title'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             Text(otp == null ? tr.t('login.subtitle') : tr.t('login.code_sent', {'to': otp.masked ?? _phone.text, 'via': _via(otp)}),
-                textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF6B7085), height: 1.5)),
+                textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, height: 1.5)),
             const SizedBox(height: 20),
             TextField(
               key: const Key('login-phone'),
@@ -231,7 +234,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 maxLength: 10,
                 decoration: InputDecoration(labelText: tr.t('login.code'), prefixIcon: const Icon(Icons.password_rounded)),
               ),
-              if (otp.devCode != null) Text(tr.t('login.dev_code', {'code': otp.devCode}), style: const TextStyle(color: Color(0xFF8A5A00))),
+              if (otp.devCode != null) Text(tr.t('login.dev_code', {'code': otp.devCode}), style: const TextStyle(color: AppColors.textMuted)),
             ],
             if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: kSaleRed, fontWeight: FontWeight.w600))),
             const SizedBox(height: 16),
@@ -292,7 +295,7 @@ class FavoritesScreen extends ConsumerWidget {
                 // إزالة فورية لما أُلغي من المفضلة قبل إعادة التحميل
                 final list = all.where((p) => favIds.contains(p.id)).toList();
                 if (list.isEmpty) {
-                  return MessageView(icon: Icons.favorite_border_rounded, title: tr.t('fav.empty'), subtitle: tr.t('fav.empty_hint'), actionLabel: tr.t('cart.browse'), onAction: () => context.go('/home'));
+                  return MessageView(brand: true, icon: Icons.favorite_border_rounded, title: tr.t('fav.empty'), subtitle: tr.t('fav.empty_hint'), actionLabel: tr.t('cart.browse'), onAction: () => context.go('/home'));
                 }
                 return RefreshIndicator(
                   onRefresh: () async => ref.invalidate(favoritesListProvider),
@@ -333,7 +336,7 @@ class AddressesScreen extends ConsumerWidget {
       body: !s.loggedIn
           ? MessageView(icon: Icons.location_on_outlined, title: tr.t('err.login_required'), actionLabel: tr.t('account.login'), onAction: () => context.push('/login'))
           : list.isEmpty
-              ? MessageView(icon: Icons.location_on_outlined, title: tr.t('addr.empty'), subtitle: tr.t('addr.empty_hint'))
+              ? MessageView(brand: true, icon: Icons.location_on_outlined, title: tr.t('addr.empty'), subtitle: tr.t('addr.empty_hint'))
               : MaxWidth(
                   max: 720,
                   child: ListView(
@@ -451,7 +454,7 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _busy ? null : _locate,
-            icon: Icon(_loc == null ? Icons.my_location_rounded : Icons.check_circle_rounded, color: _loc == null ? null : const Color(0xFF1E8E3E)),
+            icon: Icon(_loc == null ? Icons.my_location_rounded : Icons.check_circle_rounded, color: _loc == null ? null : kSuccess),
             label: Text(_loc == null ? tr.t('checkout.use_location') : tr.t('checkout.location_set')),
           ),
           if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: kSaleRed))),

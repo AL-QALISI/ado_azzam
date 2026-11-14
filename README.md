@@ -31,8 +31,8 @@ flutter run --dart-define=API_ORIGIN=http://192.168.1.10:8000 --dart-define=SITE
 |---|---|---|
 | `apiOrigin` | أصل الخادم (افتراضي `https://app.zajelsoftai.com`) | `--dart-define=API_ORIGIN=...` |
 | `siteKey` | مفتاح الموقع `zs_...` من: لوحة المنشأة ← تصميم المواقع ← ربط موقع مخصص | `--dart-define=SITE_KEY=...` |
-| `logoUrl` | رابط الشعار (فارغ ⇒ الحرف الأول) | `--dart-define=LOGO_URL=...` |
-| `companyName` / `companyNameEn` / `primaryColor` / `accentColor` | الاسم واللونان | تعديل الملف |
+| `logoUrl` | رابط الشعار (فارغ ⇒ رمز الهوية من `assets/branding`) | `--dart-define=LOGO_URL=...` |
+| `companyName` / `companyNameEn` / `appTitle` | الاسم في الشريط العلوي، واسم التطبيق في قائمة التطبيقات | تعديل الملف |
 
 لا أسرار في الملف: مفتاح الموقع علني بطبيعته. بعد أي تغيير: أوقف التطبيق وشغّله من جديد (Hot Reload لا يكفي).
 
@@ -57,15 +57,19 @@ flutter build apk --release --dart-define=API_ORIGIN=https://app.zajelsoftai.com
 
 ## نسخ التطبيق لعميل جديد
 1. في لارافيل: أنشئ المنشأة من نافذة المالك وفعّل «المتجر الإلكتروني»، ثم أنشئ مفتاح الموقع.
-2. انسخ المستودع، وغيّر `lib/core/app_config.dart` (الاسم، اللون، واتساب، الشعار) و`SITE_KEY` عند البناء.
+2. انسخ المستودع، وغيّر `lib/core/app_config.dart` (الاسم والشعار) و`lib/core/theme/app_theme.dart` (الألوان) وصور `assets/branding/` ثم أعد توليد الأيقونة وشاشة البداية، و`SITE_KEY` عند البناء.
 3. غيّر معرّف الحزمة (`android/app/build.gradle.kts` و`ios/Runner.xcodeproj/project.pbxproj`) واسم التطبيق (`AndroidManifest.xml` و`Info.plist`).
 لوحة التحكم والموقع والبيانات معزولة أصلاً في الخادم لكل منشأة؛ لا يُعاد بناء الخادم.
 
 ## أريد تغيير… ← عدّل هذا الملف
 | أريد تغيير… | الملف |
 |---|---|
-| الخادم، مفتاح الموقع، الاسم، اللون، الشعار | `lib/core/app_config.dart` |
-| الألوان والخط وشكل الأزرار والحقول | `lib/core/theme.dart` |
+| الخادم، مفتاح الموقع، الاسم، رابط الشعار | `lib/core/app_config.dart` |
+| ألوان الهوية (`AppColors`) وسمتها الأساسية | `lib/core/theme/app_theme.dart` |
+| مقاسات الأزرار والحقول والبطاقات وألوان مساعدة (`kBorder`، `kTextFaint`…) | `lib/core/theme.dart` |
+| الشعار داخل التطبيق (`BrandMark` / `BrandLogo`) | `lib/ui/widgets/common.dart` و `assets/branding/*.svg` |
+| أيقونة التطبيق وشاشة البداية | الصور في `assets/branding/` وإعدادها آخر `pubspec.yaml`، ثم `dart run flutter_launcher_icons` و `dart run flutter_native_splash:create` |
+| اسم التطبيق تحت الأيقونة على iOS | `ios/Runner/Info.plist` (`CFBundleDisplayName` و `CFBundleName`) |
 | النصوص (عربي/إنجليزي) | `assets/lang/ar.json` و `assets/lang/en.json` (المفاتيح نفسها في الملفين) |
 | المسارات والشاشات المتاحة | `lib/core/router.dart` |
 | الاتصال والترويسات ورسائل الخطأ | `lib/data/api_client.dart` |
@@ -73,7 +77,7 @@ flutter build apk --release --dart-define=API_ORIGIN=https://app.zajelsoftai.com
 | قراءة ردود JSON | `lib/data/models.dart` |
 | السلة، اللغة، الجلسة، المفضلة، الطلبات المحفوظة | `lib/state/providers.dart` |
 | تخزين رمز الجهاز ورموز التتبع وبيانات العميل (آمن) | `lib/data/vault.dart` |
-| اسم التطبيق تحت الأيقونة (عربي/إنجليزي) | `android/app/src/main/res/values/strings.xml` و `values-en/strings.xml` |
+| اسم التطبيق تحت الأيقونة على أندرويد (الاسم ثنائي اللغة نفسه في الملفين) | `android/app/src/main/res/values/strings.xml` و `values-en/strings.xml` |
 | قواعد منع النسخ الاحتياطي | `android/app/src/main/res/xml/backup_rules.xml` و `data_extraction_rules.xml` |
 | تنسيق المبلغ والعملة وعرض الجوال الدولي | `lib/core/format.dart` |
 | الشريط السفلي والعلوي والبحث وزر اللغة | `lib/ui/shell.dart` |
@@ -142,7 +146,6 @@ flutter test      # 64 اختباراً
 | التطبيق ينغلق عند الفتح | ملفات `assets/lang/*.json` غير معلنة في `pubspec.yaml` (اختبار `assets_test` يكشفها). |
 
 ## ما لم يُنفَّذ في هذه المرحلة
-- أيقونة التطبيق وشاشة البداية بهوية المنشأة (ما زالت أيقونة فلاتر الافتراضية).
 - توقيع الإصدار (keystore) لرفعه على Google Play.
 - حفظ نسخة محلية للعمل بلا إنترنت (الكتالوج يُجلب من الخادم في كل مرة؛ السلة واللغة والجلسة محفوظة محلياً).
 - اختيار الموقع على خريطة (الآن «موقعي الحالي» فقط)، والدفع الإلكتروني، وإشعارات Push.

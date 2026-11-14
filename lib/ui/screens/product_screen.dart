@@ -147,7 +147,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE6E8F0)))),
+          decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: kBorder))),
           child: Row(
             children: [
               _QtyStepper(
@@ -175,7 +175,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
     final desc = p.description == null ? null : tr.pick(p.description!, p.descriptionEn);
     return [
       if (p.card.brand != null)
-        Text(tr.pick(p.card.brand!.name, p.card.brand!.nameEn), style: const TextStyle(color: Color(0xFF8A8FA3), fontWeight: FontWeight.w600)),
+        Text(tr.pick(p.card.brand!.name, p.card.brand!.nameEn), style: const TextStyle(color: kTextFaint, fontWeight: FontWeight.w600)),
       Text(tr.pick(p.card.name, p.card.nameEn), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.35)),
       const SizedBox(height: 6),
       if (p.card.ratingCount > 0) StarsRow(rating: p.card.rating, count: p.card.ratingCount, size: 16),
@@ -248,13 +248,13 @@ class _ProductViewState extends ConsumerState<_ProductView> {
         const SizedBox(height: 20),
         Text(tr.t('product.details'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        Text(desc, style: const TextStyle(height: 1.7, color: Color(0xFF3A3F52))),
+        Text(desc, style: const TextStyle(height: 1.7, color: AppColors.textPrimary)),
       ],
       if (p.categoryName != null || p.sku != null) ...[
         const SizedBox(height: 12),
         if (p.categoryName != null)
-          Text('${tr.t('product.category')}: ${tr.pick(p.categoryName!, p.categoryNameEn)}', style: const TextStyle(color: Color(0xFF6B7085))),
-        if ((v?.sku ?? p.sku) != null) Text('SKU: ${v?.sku ?? p.sku}', style: const TextStyle(color: Color(0xFF6B7085))),
+          Text('${tr.t('product.category')}: ${tr.pick(p.categoryName!, p.categoryNameEn)}', style: const TextStyle(color: AppColors.textMuted)),
+        if ((v?.sku ?? p.sku) != null) Text('SKU: ${v?.sku ?? p.sku}', style: const TextStyle(color: AppColors.textMuted)),
       ],
       if (cfg?.reviews ?? true) ...[
         const SizedBox(height: 20),
@@ -294,7 +294,7 @@ class _GalleryState extends State<_Gallery> {
         AspectRatio(
           aspectRatio: 1,
           child: Container(
-            color: Colors.white,
+            color: AppColors.surface,
             child: PageView.builder(
               controller: _pc,
               itemCount: imgs.length,
@@ -317,7 +317,7 @@ class _GalleryState extends State<_Gallery> {
                   width: 54,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: i == _i ? Theme.of(context).colorScheme.primary : const Color(0xFFE0E3EC), width: 2),
+                    border: Border.all(color: i == _i ? Theme.of(context).colorScheme.primary : kBorder, width: 2),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: NetImage(imgs[i]),
@@ -352,7 +352,7 @@ class _ColorSwatch extends StatelessWidget {
             width: 40,
             height: 40,
             padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? cs.primary : const Color(0xFFD5D8E2), width: selected ? 2.5 : 1)),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? cs.primary : kBorderStrong, width: selected ? 2.5 : 1)),
             child: Container(
               decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Colors.black12)),
               child: selected ? Icon(Icons.check_rounded, size: 18, color: c.computeLuminance() > 0.5 ? Colors.black : Colors.white) : null,
@@ -374,7 +374,7 @@ class _QtyStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = compact ? 34.0 : 44.0;
     return Container(
-      decoration: BoxDecoration(border: Border.all(color: const Color(0xFFDADDE8)), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(border: Border.all(color: kBorder), borderRadius: BorderRadius.circular(12)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -467,7 +467,7 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
                     children: [
                       Text(p.card.rating.toStringAsFixed(1), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
                       StarsRow(rating: p.card.rating),
-                      Text(tr.t('review.count', {'n': p.card.ratingCount}), style: const TextStyle(fontSize: 12, color: Color(0xFF6B7085))),
+                      Text(tr.t('review.count', {'n': p.card.ratingCount}), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                     ],
                   ),
                   const SizedBox(width: 16),
@@ -478,7 +478,7 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
                           Row(
                             children: [
                               SizedBox(width: 14, child: Text('$r', style: const TextStyle(fontSize: 12))),
-                              const Icon(Icons.star_rounded, size: 12, color: Color(0xFFF2A900)),
+                              const Icon(Icons.star_rounded, size: 12, color: AppColors.accent),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: ClipRRect(
@@ -486,8 +486,8 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
                                   child: LinearProgressIndicator(
                                     value: total == 0 ? 0 : (p.ratingBreakdown[r] ?? 0) / total,
                                     minHeight: 6,
-                                    backgroundColor: const Color(0xFFEDEFF5),
-                                    color: const Color(0xFFF2A900),
+                                    backgroundColor: AppColors.surfaceTint,
+                                    color: AppColors.accent,
                                   ),
                                 ),
                               ),
@@ -501,7 +501,7 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
             ),
           ),
         if (_reviews.isEmpty)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr.t('review.empty'), style: const TextStyle(color: Color(0xFF6B7085))))
+          Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(tr.t('review.empty'), style: const TextStyle(color: AppColors.textMuted)))
         else
           for (final r in _reviews)
             Padding(
@@ -517,7 +517,7 @@ class _ReviewsSectionState extends ConsumerState<_ReviewsSection> {
                           StarsRow(rating: r.rating.toDouble()),
                           const SizedBox(width: 8),
                           Expanded(child: Text(r.name ?? tr.t('review.anonymous'), style: const TextStyle(fontWeight: FontWeight.w600))),
-                          if (r.at != null) Text(r.at!, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8FA3))),
+                          if (r.at != null) Text(r.at!, style: const TextStyle(fontSize: 12, color: kTextFaint)),
                         ],
                       ),
                       if (r.body != null) ...[const SizedBox(height: 6), Text(r.body!, style: const TextStyle(height: 1.5))],
@@ -592,12 +592,12 @@ class _ReviewSheetState extends ConsumerState<_ReviewSheet> {
                 IconButton(
                   key: Key('star-$i'),
                   onPressed: () => setState(() => _rating = i),
-                  icon: Icon(i <= _rating ? Icons.star_rounded : Icons.star_outline_rounded, color: const Color(0xFFF2A900), size: 34),
+                  icon: Icon(i <= _rating ? Icons.star_rounded : Icons.star_outline_rounded, color: AppColors.accent, size: 34),
                 ),
             ],
           ),
           if (_rating == 0)
-            Text(tr.t('review.pick_stars'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF6B7085))),
+            Text(tr.t('review.pick_stars'), textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted)),
           TextField(
             controller: _body,
             maxLines: 4,

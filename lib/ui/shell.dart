@@ -73,7 +73,7 @@ class StoreHeader extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const BrandLogo(size: 38),
+              const BrandLogo(size: 28, onDark: true),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

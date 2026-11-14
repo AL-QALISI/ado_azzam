@@ -40,18 +40,22 @@ class AppConfig {
 
   /// اسم المنشأة في الشريط العلوي وعنوان التطبيق
   static const String companyName = 'أبو عزام للتجارة';
-  static const String companyNameEn = 'Abu Azzam For Trading';
+  static const String companyNameEn = 'Abo Azzam For Trading';
 
   // رقم واتساب المتجر لا يُكتب هنا: يأتي من الخادم (لوحة المتجر ← إعدادات المتجر ← رقم واتساب)
   // في config.whatsapp، وإن لم يُضبط هناك فلا يظهر زر واتساب في التطبيق.
 
-  /// اللون الأساسي (كحلي غامق)
-  static const Color primaryColor = Color(0xFF0A1A5E);
+  /// اسم التطبيق في قائمة التطبيقات المفتوحة (نفسه تحت الأيقونة في strings.xml و Info.plist)
+  static const String appTitle = 'ابو عزام للتجارة | Abo Azzam';
 
-  /// لون مميّز ثانوي (الشارات وأزرار الإجراء الثانوية)
-  static const Color accentColor = Color(0xFFF2A900);
+  // ألوان الهوية وخطّها في lib/core/theme/app_theme.dart (AppColors) — هي المصدر الوحيد.
+  /// اللون الأساسي (أزرق الهوية) — يطابق AppColors.primary
+  static const Color primaryColor = Color(0xFF2B74A8);
 
-  /// رابط شعار المنشأة (اختياري). فارغ ⇒ يظهر حرفها الأول في دائرة.
+  /// لون التمييز (أصفر الهوية، ونص كحلي فوقه) — يطابق AppColors.accent
+  static const Color accentColor = Color(0xFFF6C453);
+
+  /// رابط شعار المنشأة (اختياري). فارغ ⇒ يظهر رمز الهوية من assets/branding (BrandMark).
   static const String logoUrl = String.fromEnvironment('LOGO_URL', defaultValue: '');
 
   /// مهلة أي اتصال بالخادم

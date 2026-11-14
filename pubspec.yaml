@@ -23,11 +23,14 @@ dependencies:
   url_launcher: ^6.3.3            # فتح واتساب
   geolocator: ">=13.0.0 <15.0.0"  # «حدّد موقعي الحالي» (lib/core/location.dart)
   flutter_secure_storage: ^11.2.0 # رمز الجهاز ورموز التتبع وبيانات العميل (lib/data/vault.dart)
+  flutter_svg: ^2.4.0            # شعار الهوية (assets/branding/*.svg)
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4 # يولّد أيقونة أندرويد/iOS: dart run flutter_launcher_icons
+  flutter_native_splash: ^2.4.7   # يولّد شاشة البداية: dart run flutter_native_splash:create
 
 flutter:
   uses-material-design: true
@@ -35,6 +38,7 @@ flutter:
   # ملفات الترجمة (نفس فكرة lang/ar.json و lang/en.json في زاجل سوفت)
   assets:
     - assets/lang/
+    - assets/branding/   # هوية «أبو عزام»: الشعار والأيقونة وشاشة البداية
 
   # خط Cairo للعربية والإنجليزية (رخصة OFL)
   fonts:
@@ -45,3 +49,24 @@ flutter:
           weight: 600
         - asset: assets/fonts/Cairo-Bold.ttf
           weight: 700
+
+# ---------------------------------------------------------------------
+# الهوية البصرية — بعد تعديل أي صورة هنا أعد التوليد:
+#   dart run flutter_launcher_icons
+#   dart run flutter_native_splash:create
+# ---------------------------------------------------------------------
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/branding/app_icon.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#2B74A8"
+  adaptive_icon_foreground: "assets/branding/icon_foreground.png"
+
+flutter_native_splash:
+  color: "#FFF8EC"
+  image: assets/branding/splash_logo.png
+  android_12:
+    color: "#FFF8EC"
+    image: assets/branding/splash_logo.png
+    icon_background_color: "#FFF8EC"

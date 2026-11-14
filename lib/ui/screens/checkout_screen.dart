@@ -171,7 +171,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 const SizedBox(height: 14),
                 FilledButton.icon(
                   key: const Key('channel-whatsapp'),
-                  style: FilledButton.styleFrom(backgroundColor: kWhatsAppGreen, minimumSize: const Size.fromHeight(52)),
+                  style: FilledButton.styleFrom(backgroundColor: kWhatsAppGreen, foregroundColor: Colors.white, minimumSize: const Size.fromHeight(52)),
                   onPressed: () => Navigator.pop(c, 'whatsapp'),
                   icon: const Icon(Icons.chat_rounded),
                   label: Text(tr.t('checkout.send_whatsapp')),
@@ -274,7 +274,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (lines.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(tr.t('checkout.title'))),
-        body: MessageView(icon: Icons.shopping_bag_outlined, title: tr.t('cart.empty'), actionLabel: tr.t('cart.browse'), onAction: () => context.go('/home')),
+        body: MessageView(brand: true, icon: Icons.shopping_bag_outlined, title: tr.t('cart.empty'), actionLabel: tr.t('cart.browse'), onAction: () => context.go('/home')),
       );
     }
 
@@ -292,7 +292,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               if (_expiredNotice && !session.loggedIn)
                 Card(
                   key: const Key('session-expired'),
-                  color: const Color(0xFFFFF6DD),
+                  color: kNoticeBg,
                   child: ListTile(
                     leading: const Icon(Icons.lock_clock_outlined),
                     title: Text(cfg.requireLogin ? tr.t('checkout.session_expired_login') : tr.t('checkout.session_expired')),
@@ -301,7 +301,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 )
               else if (cfg.requireLogin && !session.loggedIn)
                 Card(
-                  color: const Color(0xFFFFF6DD),
+                  color: kNoticeBg,
                   child: ListTile(
                     leading: const Icon(Icons.login_rounded),
                     title: Text(tr.t('checkout.login_required')),
@@ -321,7 +321,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               if (phoneKnown)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.verified_user_outlined, color: Color(0xFF1E8E3E)),
+                  leading: const Icon(Icons.verified_user_outlined, color: kSuccess),
                   title: Text(session.customer?.phone ?? '', textDirection: TextDirection.ltr),
                   subtitle: Text(tr.t('checkout.phone_verified')),
                 )
@@ -395,10 +395,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     onPressed: _locating ? null : _locate,
                     icon: _locating
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : Icon(_deviceLoc == null ? Icons.my_location_rounded : Icons.check_circle_rounded, color: _deviceLoc == null ? null : const Color(0xFF1E8E3E)),
+                        : Icon(_deviceLoc == null ? Icons.my_location_rounded : Icons.check_circle_rounded, color: _deviceLoc == null ? null : kSuccess),
                     label: Text(_deviceLoc == null ? tr.t('checkout.use_location') : tr.t('checkout.location_set')),
                   ),
-                  Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr.t('checkout.location_why'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B7085)))),
+                  Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr.t('checkout.location_why'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted))),
                 ],
               ],
               _section(tr.t('checkout.note')),
@@ -422,13 +422,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(tr.t('checkout.payment_note'), style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7085))),
+                child: Text(tr.t('checkout.payment_note'), style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
               ),
               if (_error != null)
                 Container(
                   margin: const EdgeInsets.only(top: 12),
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: kErrorBg, borderRadius: BorderRadius.circular(12)),
                   child: Text(_error!, key: const Key('checkout-error'), style: const TextStyle(color: kSaleRed, fontWeight: FontWeight.w600)),
                 ),
               const SizedBox(height: 16),
@@ -436,7 +436,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 key: const Key('place-order'),
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 onPressed: _sending || quote.isLoading || !(q?.ok ?? false) || !cfg.canOrder ? null : _submit,
-                icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.check_rounded),
+                icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textPrimary)) : const Icon(Icons.check_rounded),
                 label: Text(_sending ? tr.t('common.sending') : (needLoc ? tr.t('checkout.locate_first') : tr.t('checkout.place'))),
               ),
             ],

@@ -18,7 +18,7 @@ class FavoriteButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final fav = ref.watch(sessionProvider.select((s) => s.favorites.contains(productId)));
-    final icon = Icon(fav ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: size, color: fav ? kSaleRed : const Color(0xFF4A4F63));
+    final icon = Icon(fav ? Icons.favorite_rounded : Icons.favorite_border_rounded, size: size, color: fav ? kSaleRed : AppColors.textPrimary);
     return Material(
       color: filledBackground ? Colors.white.withValues(alpha: 0.92) : Colors.transparent,
       shape: const CircleBorder(),
@@ -47,25 +47,23 @@ class FavoriteButton extends ConsumerWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.text, this.color, {this.fg = Colors.white});
+  const _Badge(this.text, this.color);
   final String text;
-  final Color color;
-  final Color fg;
+  final Color color; // خلفية فاتحة (أصفر/نعناعي) ⇒ النص كحلي دائماً
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
-        child: Text(text, textDirection: text.startsWith('-') ? TextDirection.ltr : null, style: TextStyle(color: fg, fontSize: 11, fontWeight: FontWeight.w700)),
+        child: Text(text, textDirection: text.startsWith('-') ? TextDirection.ltr : null, style: const TextStyle(color: AppColors.textPrimary, fontSize: 11, fontWeight: FontWeight.w800)),
       );
 }
 
 List<Widget> _badges(BuildContext context, WidgetRef ref, ProductCard p) {
   final tr = ref.watch(trProvider);
-  final cs = Theme.of(context).colorScheme;
   return [
-    if (p.discountPercent > 0) _Badge('-${p.discountPercent}%', kSaleRed),
-    if (p.isNew) _Badge(tr.t('badge.new'), cs.primary),
-    if (p.isBestSeller) _Badge(tr.t('badge.best'), cs.secondary, fg: const Color(0xFF1B1B1B)),
+    if (p.discountPercent > 0) _Badge('-${p.discountPercent}%', AppColors.accent),
+    if (p.isNew) _Badge(tr.t('badge.new'), AppColors.accent),
+    if (p.isBestSeller) _Badge(tr.t('badge.best'), AppColors.mint),
   ];
 }
 
@@ -115,7 +113,7 @@ class ProductGridCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (p.brand != null)
-                    Text(tr.pick(p.brand!.name, p.brand!.nameEn), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF8A8FA3))),
+                    Text(tr.pick(p.brand!.name, p.brand!.nameEn), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: kTextFaint)),
                   Text(
                     tr.pick(p.name, p.nameEn),
                     maxLines: 2,

@@ -47,7 +47,7 @@ class _CategoriesTab extends ConsumerWidget {
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(categoriesProvider)),
       data: (cats) {
-        if (cats.isEmpty) return MessageView(icon: Icons.category_outlined, title: tr.t('cat.empty'));
+        if (cats.isEmpty) return MessageView(brand: true, icon: Icons.category_outlined, title: tr.t('cat.empty'));
         return RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(categoriesProvider);
@@ -124,7 +124,7 @@ class _BrandsTab extends ConsumerWidget {
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(brandsProvider)),
       data: (brands) {
-        if (brands.isEmpty) return MessageView(icon: Icons.sell_outlined, title: tr.t('cat.brands_empty'));
+        if (brands.isEmpty) return MessageView(brand: true, icon: Icons.sell_outlined, title: tr.t('cat.brands_empty'));
         return LayoutBuilder(
           builder: (context, box) => GridView.builder(
             padding: const EdgeInsets.all(12),

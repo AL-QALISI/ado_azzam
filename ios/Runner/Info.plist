@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>أبو عزام</string>
+	<string>ابو عزام للتجارة | Abo Azzam</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>نستعمل موقعك لتحديد عنوان التوصيل ورسومه فقط.</string>
 	<key>LSApplicationQueriesSchemes</key>
@@ -22,7 +22,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>abu_azzam</string>
+	<string>ابو عزام للتجارة | Abo Azzam</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,6 +31,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>UIStatusBarHidden</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

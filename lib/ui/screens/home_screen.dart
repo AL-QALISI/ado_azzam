@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/providers.dart';
 import '../shell.dart';
@@ -74,7 +75,7 @@ class HomeScreen extends ConsumerWidget {
                   return [
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: MessageView(icon: Icons.storefront_outlined, title: tr.t('home.empty'), subtitle: tr.t('home.empty_hint')),
+                      child: MessageView(brand: true, icon: Icons.storefront_outlined, title: tr.t('home.empty'), subtitle: tr.t('home.empty_hint')),
                     ),
                   ];
                 }
@@ -192,7 +193,7 @@ class _BannerCarouselState extends ConsumerState<BannerCarousel> {
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       width: i == _index ? 18 : 7,
                       height: 7,
-                      decoration: BoxDecoration(color: i == _index ? cs.primary : const Color(0xFFCBD0DE), borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(color: i == _index ? cs.primary : kBorderStrong, borderRadius: BorderRadius.circular(4)),
                     ),
                 ],
               ),
@@ -229,7 +230,7 @@ class _CategoryStrip extends ConsumerWidget {
                   Container(
                     width: 64,
                     height: 64,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white, border: Border.all(color: cs.primary.withValues(alpha: 0.15))),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.surface, border: Border.all(color: cs.primary.withValues(alpha: 0.15))),
                     clipBehavior: Clip.antiAlias,
                     child: NetImage(c.image, icon: Icons.category_outlined),
                   ),

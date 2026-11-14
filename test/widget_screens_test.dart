@@ -30,7 +30,7 @@ void main() {
 
     testWidgets('بالإنجليزية: name_en/title_en والاتجاه LTR', (tester) async {
       await pumpStoreApp(tester, lang: 'en');
-      expect(find.text('Abu Azzam For Trading'), findsOneWidget);
+      expect(find.text('Abo Azzam For Trading'), findsOneWidget);
       expect(find.text('Season sale'), findsOneWidget);
       expect(find.text('New arrivals'), findsOneWidget);
       expect(find.text('Sport shoe'), findsWidgets);

@@ -1,6 +1,7 @@
 // عناصر مشتركة: صورة الشبكة، حالات التحميل/الخطأ/الفراغ، السعر، الشعار، زر واتساب، شبكة متجاوبة.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_config.dart';
@@ -52,9 +53,9 @@ class NetImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ph = Container(
-      color: const Color(0xFFEFF1F7),
+      color: AppColors.surfaceTint,
       alignment: Alignment.center,
-      child: Icon(icon, color: const Color(0xFFB4B9CC), size: 32),
+      child: Icon(icon, color: kTextFaint, size: 32),
     );
     final u = url;
     final img = (u == null || u.isEmpty)
@@ -76,8 +77,11 @@ class LoadingView extends StatelessWidget {
 }
 
 class MessageView extends StatelessWidget {
-  const MessageView({super.key, required this.icon, required this.title, this.subtitle, this.actionLabel, this.onAction});
+  const MessageView({super.key, required this.icon, required this.title, this.subtitle, this.actionLabel, this.onAction, this.brand = false});
   final IconData icon;
+
+  /// الحالة الفارغة (سلة فارغة، لا نتائج…): رمز الشعار بلون خافت بدل الأيقونة
+  final bool brand;
   final String title;
   final String? subtitle;
   final String? actionLabel;
@@ -94,17 +98,20 @@ class MessageView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.07), shape: BoxShape.circle),
-                child: Icon(icon, size: 40, color: cs.primary),
-              ),
+              if (brand)
+                const BrandMark(key: Key('empty-brand-mark'), size: 84, faded: true)
+              else
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.07), shape: BoxShape.circle),
+                  child: Icon(icon, size: 40, color: cs.primary),
+                ),
               const SizedBox(height: 16),
               Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               if (subtitle != null) ...[
                 const SizedBox(height: 6),
-                Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF6B7085), height: 1.5)),
+                Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textMuted, height: 1.5)),
               ],
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: 18),
@@ -163,7 +170,7 @@ class PriceTag extends ConsumerWidget {
             money(compare!, cur),
             style: TextStyle(
               fontSize: size - 3,
-              color: const Color(0xFF8A8FA3),
+              color: kTextFaint,
               decoration: TextDecoration.lineThrough,
             ),
           ),
@@ -187,36 +194,58 @@ class StarsRow extends StatelessWidget {
           Icon(
             rating >= i ? Icons.star_rounded : (rating >= i - 0.5 ? Icons.star_half_rounded : Icons.star_outline_rounded),
             size: size,
-            color: const Color(0xFFF2A900),
+            color: AppColors.accent,
           ),
         if (count != null) ...[
           const SizedBox(width: 4),
-          Text('($count)', style: TextStyle(fontSize: size - 2, color: const Color(0xFF6B7085))),
+          Text('($count)', style: TextStyle(fontSize: size - 2, color: AppColors.textMuted)),
         ],
       ],
     );
   }
 }
 
-/// شعار المنشأة: الصورة من AppConfig.logoUrl وإلا الحرف الأول
-class BrandLogo extends StatelessWidget {
-  const BrandLogo({super.key, this.size = 36});
+/// رمز شعار الهوية (المهد والنجمة) من assets/branding:
+/// الملوّن للخلفيات الفاتحة، والأبيض فوق الأزرق، والخافت للحالات الفارغة.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 36, this.onDark = false, this.faded = false});
   final double size;
+  final bool onDark;
+  final bool faded;
+
+  static const String colorAsset = 'assets/branding/logo_symbol.svg';
+  static const String whiteAsset = 'assets/branding/logo_symbol_white.svg';
+
   @override
   Widget build(BuildContext context) {
+    final svg = SvgPicture.asset(
+      onDark ? whiteAsset : colorAsset,
+      height: size,
+      width: size,
+      excludeFromSemantics: true,
+      // الخافت: الرمز كله بلون ثانوي شفاف (بلا أصفر النجمة)
+      colorFilter: faded ? ColorFilter.mode(AppColors.textMuted.withValues(alpha: 0.28), BlendMode.srcIn) : null,
+    );
+    return SizedBox(width: size, height: size, child: svg);
+  }
+}
+
+/// شعار المنشأة: الصورة من AppConfig.logoUrl إن ضُبطت، وإلا رمز الهوية (BrandMark)
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key, this.size = 36, this.onDark = false});
+  final double size;
+  final bool onDark;
+  @override
+  Widget build(BuildContext context) {
+    if (AppConfig.logoUrl.isEmpty) return BrandMark(size: size, onDark: onDark);
     final cs = Theme.of(context).colorScheme;
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: cs.secondary, width: 2)),
+      decoration: BoxDecoration(color: AppColors.surface, shape: BoxShape.circle, border: Border.all(color: cs.secondary, width: 2)),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
-      child: AppConfig.logoUrl.isNotEmpty
-          ? NetImage(AppConfig.logoUrl, fit: BoxFit.cover, icon: Icons.storefront)
-          : Text(
-              AppConfig.companyName.characters.first,
-              style: TextStyle(color: cs.primary, fontWeight: FontWeight.w900, fontSize: size * 0.48, height: 1.1),
-            ),
+      child: NetImage(AppConfig.logoUrl, fit: BoxFit.cover, icon: Icons.storefront),
     );
   }
 }

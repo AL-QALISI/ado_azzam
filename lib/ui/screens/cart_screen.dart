@@ -57,6 +57,7 @@ class CartScreen extends ConsumerWidget {
       floatingActionButton: lines.isEmpty ? null : const WhatsAppFab(heroTag: 'wa-cart'),
       body: lines.isEmpty
           ? MessageView(
+              brand: true,
               icon: Icons.shopping_bag_outlined,
               title: tr.t('cart.empty'),
               subtitle: tr.t('cart.empty_hint'),
@@ -106,8 +107,8 @@ class _Notice extends StatelessWidget {
   const _Notice({required this.text, required this.icon});
   final String text;
   final IconData icon;
-  static const color = Color(0xFF9A6700);
-  static const bg = Color(0xFFFFF6DD);
+  static const color = AppColors.textPrimary;
+  static const bg = kNoticeBg;
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 10),
@@ -167,7 +168,7 @@ class _CartLineCard extends ConsumerWidget {
                       Expanded(child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700))),
                       InkWell(
                         onTap: () => ref.read(cartProvider.notifier).remove(line.key),
-                        child: Padding(padding: const EdgeInsets.all(2), child: Icon(Icons.close_rounded, size: 20, color: Colors.grey.shade600)),
+                        child: Padding(padding: const EdgeInsets.all(2), child: Icon(Icons.close_rounded, size: 20, color: AppColors.textMuted)),
                       ),
                     ],
                   ),
@@ -178,12 +179,12 @@ class _CartLineCard extends ConsumerWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: 8,
                         children: [
-                          if (size != null) Text('${tr.t('product.size')}: $size', style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7085))),
+                          if (size != null) Text('${tr.t('product.size')}: $size', style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
                           if (color != null)
                             Row(mainAxisSize: MainAxisSize.min, children: [
                               if (hex != null)
                                 Container(width: 12, height: 12, margin: const EdgeInsetsDirectional.only(end: 4), decoration: BoxDecoration(color: hex, shape: BoxShape.circle, border: Border.all(color: Colors.black26))),
-                              Text(tr.pick(color, colorEn), style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B7085))),
+                              Text(tr.pick(color, colorEn), style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
                             ]),
                         ],
                       ),
@@ -204,7 +205,7 @@ class _CartLineCard extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text(money(q.lineTotal, cur), style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
-                                if (q.qty > 1) Text('${q.qty} × ${money(q.unitPrice, cur)}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A8FA3))),
+                                if (q.qty > 1) Text('${q.qty} × ${money(q.unitPrice, cur)}', style: const TextStyle(fontSize: 11.5, color: kTextFaint)),
                               ],
                             ),
                           ),
@@ -287,7 +288,7 @@ class _CouponBoxState extends ConsumerState<_CouponBox> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   info.ok ? tr.t('coupon.applied', {'code': info.code}) : (info.error ?? tr.t('coupon.invalid')),
-                  style: TextStyle(color: info.ok ? const Color(0xFF1E8E3E) : kSaleRed, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: info.ok ? kSuccess : kSaleRed, fontWeight: FontWeight.w600),
                 ),
               ),
           ],
@@ -339,7 +340,7 @@ class QuoteSummary extends ConsumerWidget {
           row(
             q.coupon?.code != null ? tr.t('summary.discount_code', {'code': q.coupon!.code}) : tr.t('summary.discount'),
             '-${money(q.discount, cur)}',
-            color: const Color(0xFF1E8E3E),
+            color: kSuccess,
             key: const Key('sum-discount'),
           ),
         if (q.type == 'delivery')
@@ -349,7 +350,7 @@ class QuoteSummary extends ConsumerWidget {
         if (q.vatIncluded > 0)
           Text(
             tr.t('summary.vat_included', {'rate': _rate(q.vatRate), 'amount': money(q.vatIncluded, cur)}),
-            style: const TextStyle(fontSize: 12, color: Color(0xFF6B7085)),
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
       ],
     );
@@ -406,7 +407,7 @@ class _CheckoutBar extends ConsumerWidget {
     return SafeArea(
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE6E8F0)))),
+        decoration: const BoxDecoration(color: AppColors.surface, border: Border(top: BorderSide(color: kBorder))),
         child: Row(
           children: [
             Expanded(
@@ -414,13 +415,13 @@ class _CheckoutBar extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(tr.t('summary.total'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B7085))),
+                  Text(tr.t('summary.total'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   Text(q == null ? '—' : money(q.total, q.currency.isNotEmpty ? q.currency : cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 ],
               ),
             ),
             if (config != null && !config!.canOrder)
-              Flexible(child: Text(tr.t('cart.view_only_short'), key: const Key('view-only'), textAlign: TextAlign.end, style: const TextStyle(color: Color(0xFF9A6700), fontWeight: FontWeight.w700)))
+              Flexible(child: Text(tr.t('cart.view_only_short'), key: const Key('view-only'), textAlign: TextAlign.end, style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700)))
             else
             FilledButton.icon(
               key: const Key('checkout-btn'),
@@ -463,7 +464,7 @@ class _LocateCardState extends ConsumerState<_LocateCard> {
     final tr = ref.watch(trProvider);
     return Card(
       key: const Key('locate-card'),
-      color: const Color(0xFFEFF3FF),
+      color: AppColors.surfaceTint,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

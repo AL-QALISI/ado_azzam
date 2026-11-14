@@ -41,7 +41,7 @@ class OrderDoneScreen extends ConsumerWidget {
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(color: (wa ? kWhatsAppGreen : Theme.of(context).colorScheme.primary).withValues(alpha: 0.1), shape: BoxShape.circle),
-                child: Icon(wa ? Icons.chat_rounded : Icons.check_circle_rounded, size: 56, color: wa ? kWhatsAppGreen : const Color(0xFF1E8E3E)),
+                child: Icon(wa ? Icons.chat_rounded : Icons.check_circle_rounded, size: 56, color: wa ? kWhatsAppGreen : kSuccess),
               ),
             ),
             const SizedBox(height: 16),
@@ -56,7 +56,7 @@ class OrderDoneScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    Text(tr.t('done.number'), style: const TextStyle(color: Color(0xFF6B7085))),
+                    Text(tr.t('done.number'), style: const TextStyle(color: AppColors.textMuted)),
                     Text('#${a.order.number}', key: const Key('order-number'), style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary)),
                     if (a.order.order != null) ...[
                       const Divider(height: 24),
@@ -72,7 +72,7 @@ class OrderDoneScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             if (wa && a.order.whatsappUrl != null) ...[
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: kWhatsAppGreen),
+                style: FilledButton.styleFrom(backgroundColor: kWhatsAppGreen, foregroundColor: Colors.white),
                 onPressed: () async {
                   final ok = await openUrl(a.order.whatsappUrl!);
                   if (!ok && context.mounted) showSnack(context, tr.t('wa.cannot_open'), error: true);
@@ -124,7 +124,7 @@ class OrderView extends ConsumerWidget {
                   Expanded(child: Text(tr.t('orders.number', {'n': o.number}), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
                   StatusChip(status: o.status, label: o.statusLabel),
                 ]),
-                if (o.at != null) Text(o.at!, style: const TextStyle(color: Color(0xFF6B7085))),
+                if (o.at != null) Text(o.at!, style: const TextStyle(color: AppColors.textMuted)),
                 const SizedBox(height: 12),
                 if (o.cancelled)
                   Text(tr.t('orders.cancelled_note'), style: const TextStyle(color: kSaleRed, fontWeight: FontWeight.w600))
@@ -132,11 +132,11 @@ class OrderView extends ConsumerWidget {
                   for (var i = 0; i < StoreOrder.flow.length; i++)
                     Row(
                       children: [
-                        Icon(i <= step ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: i <= step ? cs.primary : const Color(0xFFC3C7D4), size: 22),
+                        Icon(i <= step ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: i <= step ? cs.primary : kBorderStrong, size: 22),
                         const SizedBox(width: 10),
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Text(statusLabel(tr, StoreOrder.flow[i]), style: TextStyle(fontWeight: i == step ? FontWeight.w800 : FontWeight.w500, color: i <= step ? null : const Color(0xFF8A8FA3))),
+                          child: Text(statusLabel(tr, StoreOrder.flow[i]), style: TextStyle(fontWeight: i == step ? FontWeight.w800 : FontWeight.w500, color: i <= step ? null : kTextFaint)),
                         ),
                       ],
                     ),
@@ -167,7 +167,7 @@ class OrderView extends ConsumerWidget {
                               if (it.size != null || it.color != null)
                                 Text(
                                   [if (it.size != null) '${tr.t('product.size')}: ${it.size}', if (it.color != null) '${tr.t('product.color')}: ${it.color}'].join(' · '),
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF6B7085)),
+                                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                                 ),
                             ],
                           ),
@@ -181,9 +181,9 @@ class OrderView extends ConsumerWidget {
                 if (o.discount > 0) _kv(o.coupon != null ? tr.t('summary.discount_code', {'code': o.coupon}) : tr.t('summary.discount'), '-${money(o.discount, cur)}'),
                 if (o.type == 'delivery') _kv(tr.t('summary.delivery'), o.deliveryFee == 0 ? tr.t('summary.free') : money(o.deliveryFee, cur)),
                 _kv(tr.t('summary.total'), money(o.total, cur), bold: true),
-                if (o.address != null) ...[const SizedBox(height: 8), Text('${tr.t('checkout.address')}: ${o.address}', style: const TextStyle(color: Color(0xFF4A4F63)))],
-                if (o.note != null) Text('${tr.t('checkout.note')}: ${o.note}', style: const TextStyle(color: Color(0xFF4A4F63))),
-                Text('${tr.t('orders.channel')}: ${tr.t('channel.${o.channel}')}', style: const TextStyle(color: Color(0xFF6B7085), fontSize: 12.5)),
+                if (o.address != null) ...[const SizedBox(height: 8), Text('${tr.t('checkout.address')}: ${o.address}', style: const TextStyle(color: AppColors.textPrimary))],
+                if (o.note != null) Text('${tr.t('checkout.note')}: ${o.note}', style: const TextStyle(color: AppColors.textPrimary)),
+                Text('${tr.t('orders.channel')}: ${tr.t('channel.${o.channel}')}', style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
               ],
             ),
           ),
@@ -209,12 +209,12 @@ class StatusChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final (bg, fg) = switch (status) {
-      'new' => (const Color(0xFFE8EEFF), const Color(0xFF1D3BA8)),
-      'processing' => (const Color(0xFFFFF4DB), const Color(0xFF8A5A00)),
-      'shipped' => (const Color(0xFFE5F4FF), const Color(0xFF0B6AA8)),
-      'delivered' => (const Color(0xFFE5F6EA), const Color(0xFF1E7B34)),
-      'cancelled' => (const Color(0xFFFDECEC), kSaleRed),
-      _ => (const Color(0xFFEDEFF5), const Color(0xFF4A4F63)),
+      'new' => (AppColors.surfaceTint, AppColors.primaryDark),
+      'processing' => (kNoticeBg, AppColors.textPrimary),
+      'shipped' => (AppColors.surfaceTint, AppColors.primary),
+      'delivered' => (AppColors.mint, AppColors.textPrimary),
+      'cancelled' => (kErrorBg, kSaleRed),
+      _ => (AppColors.surfaceTint, AppColors.textMuted),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -389,7 +389,7 @@ class OrdersScreen extends ConsumerWidget {
         loading: () => const LoadingView(),
         error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(myOrdersProvider)),
         data: (list) => list.isEmpty
-            ? MessageView(icon: Icons.receipt_long_outlined, title: tr.t('orders.empty'), actionLabel: tr.t('cart.browse'), onAction: () => context.go('/home'))
+            ? MessageView(brand: true, icon: Icons.receipt_long_outlined, title: tr.t('orders.empty'), actionLabel: tr.t('cart.browse'), onAction: () => context.go('/home'))
             : RefreshIndicator(
                 onRefresh: () async => ref.invalidate(myOrdersProvider),
                 child: MaxWidth(

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/store_api.dart';
 import '../../i18n/strings.dart';
@@ -187,6 +188,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     if (_error != null) return ErrorView(error: _error!, onRetry: _load);
     if (_items.isEmpty) {
       return MessageView(
+        brand: true,
         icon: Icons.search_off_rounded,
         title: tr.t('products.empty'),
         subtitle: tr.t('products.empty_hint'),
@@ -258,7 +260,7 @@ class _Toolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
@@ -273,7 +275,7 @@ class _Toolbar extends ConsumerWidget {
             const Spacer(),
             if (total != null)
               Flexible(
-                child: Text(tr.t('products.count', {'n': total}), overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF6B7085), fontSize: 12.5)),
+                child: Text(tr.t('products.count', {'n': total}), overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
               ),
             IconButton(
               key: const Key('view-toggle'),

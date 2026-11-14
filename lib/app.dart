@@ -1,4 +1,4 @@
-// جذر التطبيق: السمة + اللغة والاتجاه (RTL للعربية، LTR للإنجليزية) + المسارات.
+// جذر التطبيق: سمة الهوية (core/theme.dart) + اللغة والاتجاه (RTL للعربية، LTR للإنجليزية) + المسارات.
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,7 +31,7 @@ class _StoreAppState extends ConsumerState<StoreApp> {
     final tr = ref.watch(trProvider);
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      title: tr.pick(AppConfig.companyName, AppConfig.companyNameEn),
+      title: AppConfig.appTitle,
       theme: buildTheme(),
       locale: tr.locale,
       supportedLocales: const [Locale('ar'), Locale('en')],

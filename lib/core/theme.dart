@@ -1,80 +1,116 @@
-// هوية التطبيق: كحلي غامق أساسي + لون مميّز ذهبي، وخط Cairo للغتين.
-// الألوان من AppConfig (تتغيّر لكل منشأة من ملف واحد).
+// سمة التطبيق: هوية «أبو عزام» من lib/core/theme/app_theme.dart (AppColors + buildAppTheme)،
+// مع إبقاء مقاسات الشاشات الحالية (الأزرار والبطاقات والحقول) حتى لا يتغيّر تخطيط أي شاشة.
+// القاعدة: النص الأبيض فوق الأزرق الأساسي فقط، وفوق الأصفر نص كحلي (AppColors.textPrimary).
 import 'package:flutter/material.dart';
 
-import 'app_config.dart';
+import 'theme/app_theme.dart';
 
+export 'theme/app_theme.dart' show AppColors;
+
+/// لون واتساب الرسمي (زر المحادثة فقط — ليس من ألوان الهوية)
 const Color kWhatsAppGreen = Color(0xFF1FA855);
-const Color kSaleRed = Color(0xFFD63031);
+
+/// الأخطاء والتنبيهات الحمراء ونفاد الكمية
+const Color kSaleRed = AppColors.error;
+
+/// خلفية رسالة الخطأ
+const Color kErrorBg = Color(0xFFFBE9E7);
+
+/// علامات النجاح (تم الطلب، تحديد الموقع، الدفع الآمن)
+const Color kSuccess = AppColors.success;
+
+/// نص أخفّ من الثانوي (الماركة، التاريخ، السعر للوحدة)
+const Color kTextFaint = Color(0xFF8A9DAF);
+
+/// حدود البطاقات والحقول والفواصل
+const Color kBorder = Color(0xFFE3EDF3);
+
+/// حدود أوضح (دوائر الألوان، النقاط غير النشطة، خطوات التتبع القادمة)
+const Color kBorderStrong = Color(0xFFC9D6E0);
+
+/// خلفية التنبيه (أصفر الهوية مخففاً) — النص فوقها كحلي
+const Color kNoticeBg = Color(0xFFFDF0CC);
 
 ThemeData buildTheme() {
-  final primary = AppConfig.primaryColor;
-  final scheme = ColorScheme.fromSeed(seedColor: primary, brightness: Brightness.light).copyWith(
-    primary: primary,
-    onPrimary: Colors.white,
-    secondary: AppConfig.accentColor,
-    onSecondary: const Color(0xFF1B1B1B),
-    surface: Colors.white,
-    surfaceContainerLowest: Colors.white,
-    surfaceContainerLow: const Color(0xFFF6F7FB),
-    surfaceContainer: const Color(0xFFF0F2F8),
-    error: kSaleRed,
-  );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, fontFamily: 'Cairo');
-  return base.copyWith(
-    scaffoldBackgroundColor: const Color(0xFFF4F5FA),
-    appBarTheme: AppBarTheme(
-      backgroundColor: primary,
-      foregroundColor: Colors.white,
-      elevation: 0,
-      centerTitle: false,
-      titleTextStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+  final brand = buildAppTheme();
+  final cs = brand.colorScheme;
+  const buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14)));
+  const buttonText = TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700, fontSize: 15);
+
+  return brand.copyWith(
+    colorScheme: cs.copyWith(
+      surfaceContainerLowest: AppColors.surface,
+      surfaceContainerLow: AppColors.background,
+      surfaceContainer: AppColors.surfaceTint,
+      onSurfaceVariant: AppColors.textMuted,
+      outline: kBorderStrong,
+      outlineVariant: kBorder,
     ),
-    cardTheme: CardThemeData(
-      color: Colors.white,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFE6E8F0))),
+    appBarTheme: brand.appBarTheme.copyWith(
+      titleTextStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
     ),
+    // مقاسات الأزرار كما كانت (48×48) — Size.fromHeight يمدّ الزر بعرض لا نهائي فيكسر الصفوف
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: AppColors.accent, // الإجراء المميز: أصفر ونص كحلي
+        foregroundColor: AppColors.textPrimary,
+        disabledBackgroundColor: kBorder,
+        disabledForegroundColor: AppColors.textMuted,
         minimumSize: const Size(48, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700, fontSize: 15),
+        shape: buttonShape,
+        textStyle: buttonText,
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(48, 48),
+        shape: buttonShape,
+        textStyle: buttonText,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        side: const BorderSide(color: kBorderStrong),
         minimumSize: const Size(48, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: buttonShape,
         textStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600),
       ),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: Colors.white,
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: AppColors.primary, textStyle: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600)),
+    ),
+    cardTheme: brand.cardTheme.copyWith(margin: EdgeInsets.zero),
+    inputDecorationTheme: brand.inputDecorationTheme.copyWith(
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFDADDE8))),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFDADDE8))),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+      hintStyle: const TextStyle(color: AppColors.textMuted),
     ),
-    chipTheme: base.chipTheme.copyWith(
-      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+    chipTheme: brand.chipTheme.copyWith(
+      labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textPrimary),
+      side: const BorderSide(color: kBorder),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: primary.withValues(alpha: 0.12),
+    navigationBarTheme: brand.navigationBarTheme.copyWith(
       height: 66,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (s) => IconThemeData(color: s.contains(WidgetState.selected) ? AppColors.textPrimary : AppColors.textMuted),
+      ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => TextStyle(
           fontFamily: 'Cairo',
           fontSize: 12,
           fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-          color: s.contains(WidgetState.selected) ? primary : const Color(0xFF6B7085),
+          color: s.contains(WidgetState.selected) ? AppColors.primary : AppColors.textMuted,
         ),
       ),
     ),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    tabBarTheme: const TabBarThemeData(indicatorColor: AppColors.accent),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.primary),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: AppColors.textPrimary),
+    dividerTheme: const DividerThemeData(color: kBorder),
   );
 }
