@@ -49,6 +49,14 @@ class HomeScreen extends ConsumerWidget {
     final home = ref.watch(homeProvider);
     final cats = ref.watch(categoriesProvider);
     final brands = ref.watch(brandsProvider);
+    final wholesale = ref.watch(configProvider.select((c) => c.value?.wholesaleOnly ?? false));
+
+    // بطاقات الرئيسية تحمل min_qty/qty_step للمنتج ⇒ تحديث قاعدة الأسطر المحفوظة في السلة
+    ref.listen<AsyncValue<HomeData>>(homeProvider, (_, next) {
+      final h = next.value;
+      if (h == null) return;
+      notifyQtyRaised(context, tr, ref.read(cartProvider.notifier).applyCardRules([for (final r in h.rows) ...r.products]));
+    });
 
     Future<void> refresh() async {
       ref.invalidate(homeProvider);
@@ -65,6 +73,8 @@ class HomeScreen extends ConsumerWidget {
         child: CustomScrollView(
           slivers: [
             const SliverToBoxAdapter(child: StoreHeader()),
+            if (wholesale)
+              const SliverToBoxAdapter(child: MaxWidth(child: Padding(padding: EdgeInsets.fromLTRB(12, 10, 12, 0), child: WholesaleNotice()))),
             ...home.when(
               loading: () => [const SliverFillRemaining(hasScrollBody: false, child: LoadingView())],
               error: (e, _) => [SliverFillRemaining(hasScrollBody: false, child: ErrorView(error: e, onRetry: refresh))],

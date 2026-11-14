@@ -33,7 +33,10 @@ class CartScreen extends ConsumerWidget {
 
     ref.listen<AsyncValue<Quote?>>(quoteProvider, (_, next) {
       final q = next.value;
-      if (q != null) ref.read(cartProvider.notifier).syncMax(q.lines);
+      if (q == null) return;
+      final cart = ref.read(cartProvider.notifier)..syncMax(q.lines);
+      // إن أرسل الخادم min_qty/qty_step في أسطر عرض السعر ⇒ تحديث القاعدة ورفع الكمية المخالفة
+      notifyQtyRaised(context, tr, cart.applyQuoteRules(q.lines));
     });
 
     return Scaffold(
@@ -189,12 +192,23 @@ class _CartLineCard extends ConsumerWidget {
                         ],
                       ),
                     ),
+                  if (!line.rule.isDefault) Padding(padding: const EdgeInsets.only(top: 2), child: QtyRuleHint(rule: line.rule, fontSize: 12)),
                   if (q?.error != null)
                     Padding(padding: const EdgeInsets.only(top: 4), child: Text(q!.error!, style: const TextStyle(color: kSaleRed, fontSize: 12.5, fontWeight: FontWeight.w600))),
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      QtyStepper(qty: line.qty, max: max < line.qty ? line.qty : max, onChanged: (v) => ref.read(cartProvider.notifier).setQty(line.key, v)),
+                      QtyStepper(
+                        qty: line.qty,
+                        rule: line.rule,
+                        max: max < line.qty ? line.qty : max,
+                        onChanged: (v) => ref.read(cartProvider.notifier).setQty(line.key, v),
+                        // النقص عند أقل كمية ⇒ حذف السطر بعد تأكيد بنافذة التطبيق
+                        onMinusAtMin: () async {
+                          final ok = await confirmDialog(context, tr, tr.t('cart.remove_confirm', {'name': name}));
+                          if (ok) ref.read(cartProvider.notifier).remove(line.key);
+                        },
+                      ),
                       const SizedBox(width: 8),
                       if (q != null)
                         Expanded(

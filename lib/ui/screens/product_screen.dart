@@ -29,6 +29,12 @@ class ProductScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final async = ref.watch(productProvider(id));
+    // بيانات المنتج الأحدث ⇒ قاعدة الكمية لأسطره في السلة المحفوظة (رفع المخالف لأقرب كمية مسموحة + إشعار)
+    ref.listen<AsyncValue<ProductDetail>>(productProvider(id), (_, next) {
+      final p = next.value;
+      if (p == null) return;
+      notifyQtyRaised(context, ref.read(trProvider), ref.read(cartProvider.notifier).applyProductRules(p));
+    });
     return async.when(
       loading: () => Scaffold(appBar: AppBar(), body: const LoadingView()),
       error: (e, _) => Scaffold(appBar: AppBar(), body: ErrorView(error: e, onRetry: () => ref.invalidate(productProvider(id)))),
@@ -58,9 +64,13 @@ class _ProductViewState extends ConsumerState<_ProductView> {
     // اختيار تلقائي حين لا يوجد إلا خيار واحد
     if (p.sizes.length == 1) _size = p.sizes.first;
     if (p.colors.length == 1) _color = p.colors.first.name;
+    _qty = _rule.min; // العداد يبدأ من أقل كمية للشراء
   }
 
   Variant? get _variant => p.match(_size, _color);
+
+  /// قاعدة الكمية للاختيار الحالي (المتغيّر إن كانت له قاعدة، وإلا المنتج)
+  QtyRule get _rule => p.ruleFor(_variant);
 
   int get _maxQty {
     final cfg = ref.read(configProvider).value;
@@ -94,6 +104,9 @@ class _ProductViewState extends ConsumerState<_ProductView> {
           colorEn: v?.colorEn,
           colorHex: v?.colorHex,
           maxQty: v?.maxQty ?? _maxQty,
+          minQty: _rule.min,
+          qtyStep: _rule.step,
+          variantRule: p.variantHasRule(v?.id),
         ));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -151,7 +164,9 @@ class _ProductViewState extends ConsumerState<_ProductView> {
           child: Row(
             children: [
               _QtyStepper(
+                key: const Key('product-qty'),
                 qty: _qty,
+                rule: _rule,
                 max: _maxQty <= 0 ? 1 : _maxQty,
                 onChanged: (q) => setState(() => _qty = q),
               ),
@@ -173,7 +188,9 @@ class _ProductViewState extends ConsumerState<_ProductView> {
 
   List<Widget> _info(Tr tr, StoreConfig? cfg, Variant? v) {
     final desc = p.description == null ? null : tr.pick(p.description!, p.descriptionEn);
+    final rule = _rule;
     return [
+      if (cfg?.wholesaleOnly ?? false) const Padding(padding: EdgeInsets.only(bottom: 10), child: WholesaleNotice()),
       if (p.card.brand != null)
         Text(tr.pick(p.card.brand!.name, p.card.brand!.nameEn), style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
       Text(tr.pick(p.card.name, p.card.nameEn), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.35)),
@@ -183,6 +200,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
       v != null
           ? PriceTag(price: v.price, compare: v.comparePrice, size: 20)
           : PriceTag(price: p.card.price, compare: p.card.comparePrice, from: p.variants.length > 1, size: 20),
+      if (!rule.isDefault) Padding(padding: const EdgeInsets.only(top: 4), child: QtyRuleHint(rule: rule)),
       if (v != null && v.available && v.maxQty > 0 && v.maxQty <= 5)
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -204,7 +222,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                 available: p.colorAvailable(c.name, _size),
                 onTap: () => setState(() {
                   _color = _color == c.name ? null : c.name;
-                  _qty = 1;
+                  _qty = _rule.min;
                 }),
               ),
           ],
@@ -226,7 +244,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                 onSelected: p.sizeAvailable(s, _color)
                     ? (_) => setState(() {
                           _size = _size == s ? null : s;
-                          _qty = 1;
+                          _qty = _rule.min;
                         })
                     : null,
               ),
@@ -364,23 +382,45 @@ class _ColorSwatch extends StatelessWidget {
   }
 }
 
+/// عدّاد الكمية بقاعدة [rule]: يزيد وينقص بالخطوة، ولا ينزل تحت أقل كمية.
+/// عند أقل كمية: زر النقص معطّل، إلا إن مُرِّر [onMinusAtMin] (السلة: حذف السطر بعد التأكيد).
 class _QtyStepper extends StatelessWidget {
-  const _QtyStepper({required this.qty, required this.max, required this.onChanged, this.compact = false});
+  const _QtyStepper({super.key, required this.qty, required this.max, required this.onChanged, this.rule = QtyRule.none, this.onMinusAtMin, this.compact = false});
   final int qty;
   final int max;
+  final QtyRule rule;
   final ValueChanged<int> onChanged;
+  final VoidCallback? onMinusAtMin;
   final bool compact;
   @override
   Widget build(BuildContext context) {
     final size = compact ? 34.0 : 44.0;
+    final atMin = qty <= rule.min;
+    final next = rule.next(qty);
     return Container(
       decoration: BoxDecoration(border: Border.all(color: kBorder), borderRadius: BorderRadius.circular(12)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(width: size, height: size, child: IconButton(padding: EdgeInsets.zero, onPressed: qty > 1 ? () => onChanged(qty - 1) : null, icon: const Icon(Icons.remove_rounded))),
-          SizedBox(width: 30, child: Text('$qty', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
-          SizedBox(width: size, height: size, child: IconButton(padding: EdgeInsets.zero, onPressed: qty < max ? () => onChanged(qty + 1) : null, icon: const Icon(Icons.add_rounded))),
+          SizedBox(
+            width: size,
+            height: size,
+            child: IconButton(
+              key: const Key('qty-minus'),
+              padding: EdgeInsets.zero,
+              onPressed: !atMin ? () => onChanged(rule.prev(qty)) : onMinusAtMin,
+              icon: Icon(atMin && onMinusAtMin != null ? Icons.delete_outline_rounded : Icons.remove_rounded),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 30),
+            child: Text('$qty', key: const Key('qty-value'), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+          SizedBox(
+            width: size,
+            height: size,
+            child: IconButton(key: const Key('qty-plus'), padding: EdgeInsets.zero, onPressed: next <= max ? () => onChanged(next) : null, icon: const Icon(Icons.add_rounded)),
+          ),
         ],
       ),
     );
@@ -389,12 +429,14 @@ class _QtyStepper extends StatelessWidget {
 
 /// عدّاد الكمية (يُستعمل في السلة أيضاً)
 class QtyStepper extends StatelessWidget {
-  const QtyStepper({super.key, required this.qty, required this.max, required this.onChanged});
+  const QtyStepper({super.key, required this.qty, required this.max, required this.onChanged, this.rule = QtyRule.none, this.onMinusAtMin});
   final int qty;
   final int max;
+  final QtyRule rule;
   final ValueChanged<int> onChanged;
+  final VoidCallback? onMinusAtMin;
   @override
-  Widget build(BuildContext context) => _QtyStepper(qty: qty, max: max, onChanged: onChanged, compact: true);
+  Widget build(BuildContext context) => _QtyStepper(qty: qty, max: max, rule: rule, onChanged: onChanged, onMinusAtMin: onMinusAtMin, compact: true);
 }
 
 class _ReviewsSection extends ConsumerStatefulWidget {

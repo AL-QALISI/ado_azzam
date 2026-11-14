@@ -15,6 +15,62 @@ bool _b(dynamic v) => v == true || v == 1 || v == '1' || v == 'true';
 Map<String, dynamic> _m(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 List<Map<String, dynamic>> _l(dynamic v) => v is List ? [for (final x in v) if (x is Map) Map<String, dynamic>.from(x)] : const [];
 
+/// عدد صحيح ≥ 1 (min_qty / qty_step): غياب الحقل أو قيمة غير صالحة ⇒ 1
+int _qty1(dynamic v) {
+  final n = _i(v, 1);
+  return n < 1 ? 1 : n;
+}
+
+/// مثل _qty1 لكن null إن غاب الحقل (حقول المتغيّر: غيابها ⇒ قاعدة المنتج)
+int? _qty1N(dynamic v) => v == null ? null : _qty1(v);
+
+/// قاعدة كمية الشراء لصنف/متغيّر: أقل كمية [min] ثم بخطوة [step] (min، min+step، min+2·step…).
+/// القيمة الافتراضية (1، 1) هي السلوك القديم: من قطعة واحدة بخطوة 1.
+/// للعرض وتحسين التجربة فقط — الخادم هو الحكم ويرفض الكمية المخالفة في cart/quote و order.
+class QtyRule {
+  final int min;
+  final int step;
+  const QtyRule({int min = 1, int step = 1})
+      : min = min < 1 ? 1 : min,
+        step = step < 1 ? 1 : step;
+
+  static const none = QtyRule();
+
+  bool get isDefault => min == 1 && step == 1;
+
+  /// هل الكمية مسموحة؟
+  bool allows(int q) => q >= min && (q - min) % step == 0;
+
+  /// أقرب كمية مسموحة لا تقل عن [q] (تحت الحد ⇒ الحد نفسه)
+  int normalize(int q) {
+    if (q <= min) return min;
+    final k = (q - min + step - 1) ~/ step;
+    return min + k * step;
+  }
+
+  /// الكمية التالية بعد [q]
+  int next(int q) {
+    final n = normalize(q);
+    return n > q ? n : n + step;
+  }
+
+  /// الكمية السابقة قبل [q] (لا تنزل تحت الحد)
+  int prev(int q) {
+    if (q <= min) return min;
+    return min + ((q - 1 - min) ~/ step) * step;
+  }
+
+  /// أكبر كمية مسموحة لا تتجاوز [cap]؛ null إن كان السقف أقل من الحد
+  int? maxWithin(int cap) => cap < min ? null : min + ((cap - min) ~/ step) * step;
+
+  @override
+  bool operator ==(Object other) => other is QtyRule && other.min == min && other.step == step;
+  @override
+  int get hashCode => Object.hash(min, step);
+  @override
+  String toString() => 'QtyRule($min, $step)';
+}
+
 /// إعدادات المتجر العامة (store/config) — يضبطها صاحب المتجر من اللوحة
 class StoreConfig {
   final String currency;
@@ -36,6 +92,8 @@ class StoreConfig {
   final String whatsapp;
   /// ألوان شارات بطاقة المنتج وشكل كل شارة (badges) — يضبطها صاحب المتجر من اللوحة
   final StoreBadges badges;
+  /// نمط البيع للعرض فقط: retail | wholesale | both (غيابه أو قيمة غير معروفة ⇒ retail)
+  final String saleMode;
 
   const StoreConfig({
     this.currency = '',
@@ -54,7 +112,11 @@ class StoreConfig {
     this.countryCode = '',
     this.whatsapp = '',
     this.badges = StoreBadges.defaults,
+    this.saleMode = 'retail',
   });
+
+  /// «البيع بالجملة فقط» ⇒ شريط صغير في الرئيسية وصفحة المنتج
+  bool get wholesaleOnly => saleMode == 'wholesale';
 
   /// التوصيل بالنطاقات القائمة يحتاج موقع العميل (lat/lng)
   bool get needsLocation => deliveryMode == 'existing';
@@ -78,6 +140,11 @@ class StoreConfig {
       whatsapp: _s(j['whatsapp'] ?? j['whatsapp_number']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
       countryCode: _s(j['country_code']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
       badges: StoreBadges.fromJson(j['badges']),
+      saleMode: switch (_s(j['sale_mode']).trim().toLowerCase()) {
+        'wholesale' => 'wholesale',
+        'both' => 'both',
+        _ => 'retail',
+      },
     );
   }
 }
@@ -170,6 +237,9 @@ class ProductCard {
   final bool inStock;
   final int? categoryId;
   final BrandRef? brand;
+  /// أقل كمية للشراء وخطوتها على مستوى المنتج (غيابهما ⇒ 1)
+  final int minQty;
+  final int qtyStep;
 
   const ProductCard({
     required this.id,
@@ -186,7 +256,11 @@ class ProductCard {
     this.inStock = true,
     this.categoryId,
     this.brand,
+    this.minQty = 1,
+    this.qtyStep = 1,
   });
+
+  QtyRule get qtyRule => QtyRule(min: minQty, step: qtyStep);
 
   factory ProductCard.fromJson(Map<String, dynamic> j) => ProductCard(
         id: _i(j['id']),
@@ -203,6 +277,8 @@ class ProductCard {
         inStock: j.containsKey('in_stock') ? _b(j['in_stock']) : true,
         categoryId: _iN(j['category_id']),
         brand: j['brand'] is Map ? BrandRef.fromJson(_m(j['brand'])) : null,
+        minQty: _qty1(j['min_qty']),
+        qtyStep: _qty1(j['qty_step']),
       );
 }
 
@@ -314,6 +390,9 @@ class Variant {
   final bool available;
   final int maxQty;
   final String? sku;
+  /// قاعدة كمية خاصة بالمتغيّر إن أرسلها الخادم (null ⇒ قاعدة المنتج)
+  final int? minQty;
+  final int? qtyStep;
   const Variant({
     required this.id,
     this.size,
@@ -325,6 +404,8 @@ class Variant {
     this.available = true,
     this.maxQty = 0,
     this.sku,
+    this.minQty,
+    this.qtyStep,
   });
   factory Variant.fromJson(Map<String, dynamic> j) => Variant(
         id: _i(j['id']),
@@ -337,6 +418,8 @@ class Variant {
         available: _b(j['available']),
         maxQty: _i(j['max_qty']),
         sku: _sN(j['sku']),
+        minQty: _qty1N(j['min_qty']),
+        qtyStep: _qty1N(j['qty_step']),
       );
 }
 
@@ -383,6 +466,18 @@ class ProductDetail {
   });
 
   int get id => card.id;
+
+  /// قاعدة الكمية: حقول المتغيّر إن أُرسلت، وإلا حقول المنتج (كل حقل وحده)
+  QtyRule ruleFor(Variant? v) => QtyRule(min: v?.minQty ?? card.minQty, step: v?.qtyStep ?? card.qtyStep);
+
+  /// قاعدة متغيّر بمعرّفه (null أو غير موجود ⇒ قاعدة المنتج)
+  QtyRule ruleForId(int? variantId) => ruleFor(variantId == null ? null : variants.where((v) => v.id == variantId).firstOrNull);
+
+  /// هل للمتغيّر قاعدة خاصة به؟
+  bool variantHasRule(int? variantId) {
+    final v = variantId == null ? null : variants.where((x) => x.id == variantId).firstOrNull;
+    return v != null && (v.minQty != null || v.qtyStep != null);
+  }
 
   /// الصور للعرض: قائمة الصور، وإلا صورة البطاقة
   List<String> get gallery => images.isNotEmpty ? images : [if (card.image != null) card.image!];
@@ -446,6 +541,9 @@ class QuoteLine {
   final double lineTotal;
   final int maxQty;
   final String? error;
+  /// قاعدة الكمية إن أرسلها الخادم في عرض السعر (اختياري) — null ⇒ لا تحديث للقاعدة
+  final int? minQty;
+  final int? qtyStep;
   const QuoteLine({
     required this.productId,
     this.variantId,
@@ -462,7 +560,12 @@ class QuoteLine {
     required this.lineTotal,
     this.maxQty = 0,
     this.error,
+    this.minQty,
+    this.qtyStep,
   });
+
+  QtyRule? get qtyRule => (minQty == null && qtyStep == null) ? null : QtyRule(min: minQty ?? 1, step: qtyStep ?? 1);
+
   factory QuoteLine.fromJson(Map<String, dynamic> j) => QuoteLine(
         productId: _i(j['product_id']),
         variantId: _iN(j['variant_id']),
@@ -479,6 +582,8 @@ class QuoteLine {
         lineTotal: _d(j['line_total']),
         maxQty: _i(j['max_qty']),
         error: _sN(j['error']),
+        minQty: _qty1N(j['min_qty']),
+        qtyStep: _qty1N(j['qty_step']),
       );
 }
 

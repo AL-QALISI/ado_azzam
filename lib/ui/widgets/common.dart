@@ -8,6 +8,7 @@ import '../../core/app_config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
+import '../../data/models.dart';
 import '../../i18n/strings.dart';
 import '../../state/providers.dart';
 
@@ -177,6 +178,57 @@ class PriceTag extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// نص صغير تحت السعر: «أقل كمية: 12 قطعة» و/أو «تُباع بمضاعفات 6» (لا يظهر بالقاعدة الافتراضية)
+class QtyRuleHint extends ConsumerWidget {
+  const QtyRuleHint({super.key, required this.rule, this.fontSize = 13});
+  final QtyRule rule;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = ref.watch(trProvider);
+    final parts = [
+      if (rule.min > 1) tr.t('product.min_qty', {'n': rule.min}),
+      if (rule.step > 1) tr.t('product.qty_step', {'n': rule.step}),
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Text(
+      parts.join(' · '),
+      key: const Key('qty-rule-hint'),
+      style: TextStyle(fontSize: fontSize, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+    );
+  }
+}
+
+/// شريط صغير «البيع بالجملة فقط» (store/config.sale_mode = wholesale) — للعرض فقط
+class WholesaleNotice extends ConsumerWidget {
+  const WholesaleNotice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = ref.watch(trProvider);
+    return Container(
+      key: const Key('wholesale-notice'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: kNoticeBg, borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        children: [
+          const Icon(Icons.inventory_2_outlined, size: 18, color: AppColors.textPrimary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(tr.t('store.wholesale_only'), style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w700))),
+        ],
+      ),
+    );
+  }
+}
+
+/// إشعار رفع كمية أسطر في السلة إلى أقرب كمية مسموحة (بعد تحديث بيانات المنتج)
+void notifyQtyRaised(BuildContext context, Tr tr, List<CartLine> raised) {
+  if (raised.isEmpty || !context.mounted) return;
+  final text = [for (final l in raised) tr.t('cart.qty_raised', {'name': tr.pick(l.name, l.nameEn), 'n': l.qty})].join('\n');
+  showSnack(context, text);
 }
 
 class StarsRow extends StatelessWidget {

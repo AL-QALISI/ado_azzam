@@ -98,6 +98,11 @@ class CartLine {
   final String? colorEn;
   final String? colorHex;
   final int maxQty;
+  /// قاعدة الكمية (أقل كمية وخطوتها) كما عرفها التطبيق آخر مرة من بيانات المنتج
+  final int minQty;
+  final int qtyStep;
+  /// القاعدة جاءت من المتغيّر نفسه (لا تُستبدل بقاعدة المنتج من بطاقات القوائم)
+  final bool variantRule;
 
   const CartLine({
     required this.productId,
@@ -111,11 +116,16 @@ class CartLine {
     this.colorEn,
     this.colorHex,
     this.maxQty = 99,
+    this.minQty = 1,
+    this.qtyStep = 1,
+    this.variantRule = false,
   });
+
+  QtyRule get rule => QtyRule(min: minQty, step: qtyStep);
 
   String get key => '$productId:${variantId ?? 0}';
 
-  CartLine copyWith({int? qty, int? maxQty}) => CartLine(
+  CartLine copyWith({int? qty, int? maxQty, QtyRule? rule, bool? variantRule}) => CartLine(
         productId: productId,
         variantId: variantId,
         qty: qty ?? this.qty,
@@ -127,6 +137,9 @@ class CartLine {
         colorEn: colorEn,
         colorHex: colorHex,
         maxQty: maxQty ?? this.maxQty,
+        minQty: rule?.min ?? minQty,
+        qtyStep: rule?.step ?? qtyStep,
+        variantRule: variantRule ?? this.variantRule,
       );
 
   CartItemRef get ref => CartItemRef(productId, variantId, qty);
@@ -143,6 +156,9 @@ class CartLine {
         'color_en': colorEn,
         'color_hex': colorHex,
         'max_qty': maxQty,
+        'min_qty': minQty,
+        'qty_step': qtyStep,
+        if (variantRule) 'rule_v': true,
       };
 
   static CartLine? fromJson(dynamic j) {
@@ -162,6 +178,9 @@ class CartLine {
       colorEn: j['color_en'] as String?,
       colorHex: j['color_hex'] as String?,
       maxQty: j['max_qty'] is num ? (j['max_qty'] as num).toInt() : 99,
+      minQty: j['min_qty'] is num && (j['min_qty'] as num) >= 1 ? (j['min_qty'] as num).toInt() : 1,
+      qtyStep: j['qty_step'] is num && (j['qty_step'] as num) >= 1 ? (j['qty_step'] as num).toInt() : 1,
+      variantRule: j['rule_v'] == true,
     );
   }
 }
@@ -180,17 +199,26 @@ class CartNotifier extends Notifier<List<CartLine>> {
 
   int get count => state.fold(0, (s, l) => s + l.qty);
 
-  /// إضافة (أو زيادة سطر موجود) بحدّ المتوفر الذي أرسله الخادم
+  /// كمية مسموحة بقاعدة السطر وسقفه: تُرفع لأقرب مضاعف، ولا تتجاوز أكبر كمية مسموحة تحت السقف.
+  /// السقف أقل من الحد ⇒ الحد نفسه (والخادم يرد بالرسالة). القاعدة الافتراضية ⇒ clamp(1, cap) كالسابق.
+  static int fitQty(int qty, QtyRule rule, int maxQty) {
+    final cap = maxQty > 0 ? maxQty : 99;
+    final n = rule.normalize(qty);
+    final top = rule.maxWithin(cap);
+    if (top == null) return rule.min;
+    return n > top ? top : n;
+  }
+
+  /// إضافة (أو زيادة سطر موجود) بحدّ المتوفر الذي أرسله الخادم وبقاعدة الكمية
   void add(CartLine line) {
     final i = state.indexWhere((l) => l.key == line.key);
-    final cap = line.maxQty > 0 ? line.maxQty : 99;
     if (i >= 0) {
       final cur = state[i];
       final next = [...state];
-      next[i] = cur.copyWith(qty: (cur.qty + line.qty).clamp(1, cap), maxQty: line.maxQty);
+      next[i] = cur.copyWith(qty: fitQty(cur.qty + line.qty, line.rule, line.maxQty), maxQty: line.maxQty, rule: line.rule, variantRule: line.variantRule);
       state = next;
     } else {
-      state = [...state, line.copyWith(qty: line.qty.clamp(1, cap))];
+      state = [...state, line.copyWith(qty: fitQty(line.qty, line.rule, line.maxQty))];
     }
     _save();
   }
@@ -199,9 +227,78 @@ class CartNotifier extends Notifier<List<CartLine>> {
     if (qty <= 0) return remove(key);
     state = [
       for (final l in state)
-        if (l.key == key) l.copyWith(qty: qty.clamp(1, l.maxQty > 0 ? l.maxQty : 99)) else l
+        if (l.key == key) l.copyWith(qty: fitQty(qty, l.rule, l.maxQty)) else l
     ];
     _save();
+  }
+
+  /// يحدّث قاعدة الكمية لأسطر منتج من بياناته الأحدث، ويرفع أي كمية مخالفة لأقرب كمية مسموحة.
+  /// [ruleOf] يرجع قاعدة المتغيّر (أو المنتج)، و[fromVariant] هل هي خاصة بالمتغيّر.
+  /// [productLevelOnly]: من بطاقات القوائم (لا تعرف المتغيّرات) ⇒ لا تمس سطراً قاعدته من متغيّره.
+  /// يرجع الأسطر التي رُفعت كميتها (للإشعار).
+  List<CartLine> applyRules(
+    int productId,
+    QtyRule Function(int? variantId) ruleOf, {
+    bool Function(int? variantId)? fromVariant,
+    bool productLevelOnly = false,
+  }) {
+    final raised = <CartLine>[];
+    var changed = false;
+    final next = [
+      for (final l in state)
+        () {
+          if (l.productId != productId || (productLevelOnly && l.variantRule)) return l;
+          final r = ruleOf(l.variantId);
+          final fv = fromVariant?.call(l.variantId) ?? false;
+          final q = r.allows(l.qty) ? l.qty : r.normalize(l.qty);
+          if (r == l.rule && q == l.qty && fv == l.variantRule) return l;
+          changed = true;
+          final u = l.copyWith(qty: q, rule: r, variantRule: fv);
+          if (q != l.qty) raised.add(u);
+          return u;
+        }()
+    ];
+    if (changed) {
+      state = next;
+      _save();
+    }
+    return raised;
+  }
+
+  /// من عرض سعر الخادم: إن أرسل min_qty/qty_step في السطر (اختياري) تُحدَّث القاعدة وتُرفع الكمية
+  List<CartLine> applyQuoteRules(List<QuoteLine> lines) {
+    final raised = <CartLine>[];
+    for (final q in lines) {
+      final r = q.qtyRule;
+      if (r == null) continue;
+      final vid = q.variantId;
+      raised.addAll(applyRules(
+        q.productId,
+        (v) => (v ?? 0) == (vid ?? 0) ? r : _ruleOfLine(q.productId, v),
+        fromVariant: (v) => (v ?? 0) == (vid ?? 0) ? vid != null : _lineVariantRule(q.productId, v),
+      ));
+    }
+    return raised;
+  }
+
+  QtyRule _ruleOfLine(int productId, int? variantId) =>
+      state.where((l) => l.productId == productId && (l.variantId ?? 0) == (variantId ?? 0)).firstOrNull?.rule ?? QtyRule.none;
+  bool _lineVariantRule(int productId, int? variantId) =>
+      state.where((l) => l.productId == productId && (l.variantId ?? 0) == (variantId ?? 0)).firstOrNull?.variantRule ?? false;
+
+  /// من تفاصيل المنتج (store/products/{id})
+  List<CartLine> applyProductRules(ProductDetail p) =>
+      applyRules(p.id, p.ruleForId, fromVariant: p.variantHasRule);
+
+  /// من بطاقات القوائم (store/home و store/products): قاعدة المنتج فقط
+  List<CartLine> applyCardRules(Iterable<ProductCard> cards) {
+    final raised = <CartLine>[];
+    final seen = <int>{};
+    for (final c in cards) {
+      if (!seen.add(c.id) || !state.any((l) => l.productId == c.id)) continue;
+      raised.addAll(applyRules(c.id, (_) => c.qtyRule, productLevelOnly: true));
+    }
+    return raised;
   }
 
   /// يحدّث سقف الكمية من عرض سعر الخادم (max_qty لكل سطر)
