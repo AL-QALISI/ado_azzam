@@ -21,6 +21,27 @@ String _group(String s) {
   return '${neg ? '-' : ''}$b${parts.length > 1 ? '.${parts[1]}' : ''}';
 }
 
+/// رمز العملة كما كتبه صاحب المتجر؛ وبالإنجليزية نعرض الرمز الدولي للرموز العربية الشائعة
+const Map<String, String> _currencyEn = {
+  'ر.س': 'SAR',
+  'ر.ي': 'YER',
+  'ريال': 'SAR',
+  'ريال يمني': 'YER',
+  'د.إ': 'AED',
+  'د.ك': 'KWD',
+  'ر.ق': 'QAR',
+  'ر.ع': 'OMR',
+  'د.ب': 'BHD',
+  'ج.م': 'EGP',
+  'د.أ': 'JOD',
+};
+
+String currencyLabel(String lang, String currency) {
+  final c = currency.trim();
+  if (lang == 'ar') return c;
+  return _currencyEn[c] ?? c;
+}
+
 /// تسمية حالة الطلب من ملف الترجمة (يسقط لتسمية الخادم)
 String statusLabel(Tr tr, String status, [String? serverLabel]) {
   final k = 'status.$status';

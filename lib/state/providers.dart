@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/app_config.dart';
+import '../core/format.dart';
 import '../data/api_client.dart';
 import '../data/models.dart';
 import '../data/prefs.dart';
@@ -67,7 +68,7 @@ final brandsProvider = FutureProvider<List<BrandRef>>((ref) => ref.watch(storeAp
 final productProvider = FutureProvider.autoDispose.family<ProductDetail, int>((ref, id) => ref.watch(storeApiProvider).product(id));
 
 /// العملة للعرض (من الإعدادات، وإلا فارغة)
-final currencyProvider = Provider<String>((ref) => ref.watch(configProvider).value?.currency ?? '');
+final currencyProvider = Provider<String>((ref) => currencyLabel(ref.watch(langProvider), ref.watch(configProvider).value?.currency ?? ''));
 
 // ---------------------------------------------------------------------
 // السلة: معرفات وكميات + لقطة عرض (الاسم والصورة والمقاس واللون) — بلا أسعار

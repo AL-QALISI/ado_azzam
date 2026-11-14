@@ -181,14 +181,20 @@ class _CartLineCard extends ConsumerWidget {
                   Row(
                     children: [
                       QtyStepper(qty: line.qty, max: max < line.qty ? line.qty : max, onChanged: (v) => ref.read(cartProvider.notifier).setQty(line.key, v)),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       if (q != null)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(money(q.lineTotal, cur), style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
-                            if (q.qty > 1) Text('${q.qty} × ${money(q.unitPrice, cur)}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A8FA3))),
-                          ],
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(money(q.lineTotal, cur), style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+                                if (q.qty > 1) Text('${q.qty} × ${money(q.unitPrice, cur)}', style: const TextStyle(fontSize: 11.5, color: Color(0xFF8A8FA3))),
+                              ],
+                            ),
+                          ),
                         )
                       else
                         const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
@@ -303,7 +309,7 @@ class QuoteSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = ref.watch(trProvider);
     final q = quote;
-    final cur = q.currency.isNotEmpty ? q.currency : ref.watch(currencyProvider);
+    final cur = q.currency.isNotEmpty ? currencyLabel(tr.code, q.currency) : ref.watch(currencyProvider);
     Widget row(String k, String v, {bool bold = false, Color? color, Key? key}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
@@ -393,7 +399,7 @@ class _CheckoutBar extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(tr.t('summary.total'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B7085))),
-                  Text(q == null ? '—' : money(q.total, q.currency.isNotEmpty ? q.currency : cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text(q == null ? '—' : money(q.total, q.currency.isNotEmpty ? currencyLabel(tr.code, q.currency) : cur), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 ],
               ),
             ),
