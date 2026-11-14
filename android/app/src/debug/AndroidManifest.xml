@@ -1,11 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The INTERNET permission is required for development. Specifically,
          the Flutter tool needs it to communicate with the running application
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- نسخة التطوير فقط: السماح بـ http العادي لخادم لارافيل المحلي (php artisan serve على الشبكة).
-         نسخة الإصدار (release) لا تحمل هذا السطر ⇒ https فقط. -->
-    <application android:usesCleartextTraffic="true" tools:replace="android:usesCleartextTraffic"/>
+         يُدمج مع AndroidManifest الرئيسي؛ نسخة الإصدار (release) لا تحمله ⇒ https فقط. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>
