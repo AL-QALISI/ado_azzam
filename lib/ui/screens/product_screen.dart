@@ -36,6 +36,7 @@ class ProductScreen extends ConsumerWidget {
       notifyQtyAdjusted(context, ref.read(trProvider), ref.read(cartProvider.notifier).applyProductRules(p));
     });
     return async.when(
+      skipLoadingOnRefresh: false,
       loading: () => Scaffold(appBar: AppBar(), body: const LoadingView()),
       error: (e, _) => Scaffold(appBar: AppBar(), body: ErrorView(error: e, onRetry: () => ref.invalidate(productProvider(id)))),
       data: (p) => _ProductView(product: p, tr: tr),
@@ -155,7 +156,14 @@ class _ProductViewState extends ConsumerState<_ProductView> {
     return Scaffold(
       appBar: AppBar(
         title: Text(tr.pick(p.card.name, p.card.nameEn), maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: FavoriteButton(productId: p.id))],
+        actions: [
+          IconButton(
+            tooltip: tr.pick('تحديث المنتج', 'Refresh product'),
+            icon: const Icon(Icons.refresh),
+            onPressed: () => ref.invalidate(productProvider(p.id)),
+          ),
+          Padding(padding: const EdgeInsetsDirectional.only(end: 8), child: FavoriteButton(productId: p.id)),
+        ],
       ),
       floatingActionButton: WhatsAppFab(heroTag: 'wa-product', text: _askText(tr)),
       body: wide
@@ -207,6 +215,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
         Text(tr.pick(p.card.brand!.name, p.card.brand!.nameEn), style: const TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
       Text(tr.pick(p.card.name, p.card.nameEn), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.35)),
       const SizedBox(height: 6),
+      StockQuantity(p.card),
       if (p.card.ratingCount > 0) StarsRow(rating: p.card.rating, count: p.card.ratingCount, size: 16),
       const SizedBox(height: 8),
       v != null

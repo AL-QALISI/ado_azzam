@@ -9,15 +9,37 @@ import '../../state/providers.dart';
 import 'common.dart';
 import 'ribbon_badge.dart';
 
+/// رصيد المنتج ككل، مستقل عن حد طلب اللون أو المقاس.
+class StockQuantity extends ConsumerWidget {
+  const StockQuantity(this.product, {super.key});
+  final ProductCard product;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = product.balance;
+    if (n == null) return const SizedBox.shrink();
+    final tr = ref.watch(trProvider);
+    final qty = n.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+    final unit = product.stockUnit?.trim() ?? '';
+    final label = tr.pick('المخزون', 'In stock');
+    final value = '$label: $qty${unit.isEmpty ? '' : ' $unit'}';
+    return Tooltip(
+      message: value,
+      child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, height: 1.25, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
 /// ارتفاع منطقة النص في بطاقة الشبكة بالخط العادي (الماركة + الاسم بسطرين + السعر + النجوم).
 /// مع تكبير خط الجوال تطول البطاقة بقدر زيادة هذه المنطقة، فتبقى الصورة بمقاسها ولا يتجاوز النص.
 const double kGridCardTextBase = 112;
 
-/// الزيادة في ارتفاع بطاقة الشبكة بسبب تكبير الخط (0 بالخط العادي ⇒ الشكل الحالي نفسه)
+/// سطر الرصيد مع الزيادة المطلوبة عند تكبير الخط
 /// (f − 1) × الأساس، حيث f نسبة التكبير على نص 14 — لا scale(112) لأن التكبير غير خطي في أندرويد 14
 double productCardTextExtra(BuildContext context) {
   final f = textScaleFactorOf(context);
-  return f > 1 ? (f - 1) * kGridCardTextBase : 0;
+  return 16 * f + (f > 1 ? (f - 1) * kGridCardTextBase : 0);
 }
 
 /// شبكة بطاقات المنتجات: نسبة 0.62 بالخط العادي كما كانت، وتطول البطاقة مع تكبير الخط.
@@ -33,12 +55,12 @@ SliverGridDelegate productGridDelegate(BuildContext context, {required double wi
 }
 
 /// زيادة ارتفاع بطاقة القائمة لكل ضعف في الخط (الاسم بسطرين + السعر الذي قد يلتف لسطرين)
-const double kListTileTextBase = 200;
+const double kListTileTextBase = 216;
 
-/// ارتفاع بطاقة القائمة: 128 بالخط العادي، ويطول مع تكبير الخط (الصورة تبقى بعرض 128)
+/// ارتفاع بطاقة القائمة: 144 بالخط العادي، ويطول مع تكبير الخط (الصورة تبقى بعرض 128)
 double productListTileExtent(BuildContext context) {
   final f = textScaleFactorOf(context);
-  return 128 + (f > 1 ? (f - 1) * kListTileTextBase : 0);
+  return 144 + (f > 1 ? (f - 1) * kListTileTextBase : 0);
 }
 
 class FavoriteButton extends ConsumerWidget {
@@ -187,6 +209,7 @@ class ProductGridCard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   PriceTag(price: p.price, compare: p.comparePrice, size: 14.5),
+                  StockQuantity(p),
                   if (p.ratingCount > 0) ...[const SizedBox(height: 2), StarsRow(rating: p.rating, count: p.ratingCount, size: 13)],
                 ],
               ),
@@ -230,6 +253,7 @@ class ProductListTile extends ConsumerWidget {
                       Text(tr.pick(p.name, p.nameEn), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                       const Spacer(),
                       PriceTag(price: p.price, compare: p.comparePrice),
+                      StockQuantity(p),
                       if (!p.inStock) Text(tr.t('product.out_of_stock'), style: const TextStyle(color: kSaleRed, fontSize: 12)),
                     ],
                   ),
