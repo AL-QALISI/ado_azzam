@@ -32,6 +32,24 @@ void main() {
     });
   }
 
+  testWidgets('one minute refresh replaces quantity and clears a disabled source', (tester) async {
+    final fake = FakeStore();
+    fake.overrides['store/stock'] = {
+      'ok': true,
+      'products': [{'id': 7, 'balance': 19.25, 'stock_unit': 'kg'}],
+    };
+    await pumpStoreApp(tester, store: fake, lang: 'en', initialLocation: '/product/7');
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('In stock: 19.25 kg'), findsOneWidget);
+    expect(fake.requests.where((r) => r.url.path.endsWith('/store/stock')), hasLength(1));
+    fake.overrides['store/stock'] = {'ok': true, 'products': []};
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('In stock: 19.25 kg'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   test('optional warehouse quantity stays independent of variant stock', () {
     expect(ProductCard.fromJson({}).balance, isNull);
     for (final v in [null, 'bad', 'NaN', -1]) {

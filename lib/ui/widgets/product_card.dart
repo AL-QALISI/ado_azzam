@@ -6,21 +6,64 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/providers.dart';
+import '../../state/store_stock.dart';
 import 'common.dart';
 import 'ribbon_badge.dart';
 
 /// رصيد المنتج ككل، مستقل عن حد طلب اللون أو المقاس.
-class StockQuantity extends ConsumerWidget {
+class StockQuantity extends ConsumerStatefulWidget {
   const StockQuantity(this.product, {super.key});
   final ProductCard product;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final n = product.balance;
+  ConsumerState<StockQuantity> createState() => _StockQuantityState();
+}
+
+class _StockQuantityState extends ConsumerState<StockQuantity> {
+  StockPoller? _poller;
+  StockListener? _listener;
+  ProductCard? _latest;
+  bool _updated = false;
+
+  void _detach() {
+    if (_listener != null) _poller?.detach(_listener!);
+    _listener = null;
+    _updated = false;
+  }
+
+  @override
+  void didUpdateWidget(StockQuantity oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.product, widget.product)) _detach();
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final poller = ref.watch(stockPollerProvider);
+    if (_listener == null || _poller != poller) {
+      _detach();
+      _poller = poller;
+      _listener = (value) {
+        if (!mounted) return;
+        setState(() {
+          _latest = value;
+          _updated = true;
+        });
+      };
+      poller.attach(_listener!, widget.product.id);
+    }
+    final product = _updated ? _latest : widget.product;
+    final n = product?.balance;
     if (n == null) return const SizedBox.shrink();
     final tr = ref.watch(trProvider);
     final qty = n.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
-    final unit = product.stockUnit?.trim() ?? '';
+    final unit = product?.stockUnit?.trim() ?? '';
     final label = tr.pick('المخزون', 'In stock');
     final value = '$label: $qty${unit.isEmpty ? '' : ' $unit'}';
     return Tooltip(

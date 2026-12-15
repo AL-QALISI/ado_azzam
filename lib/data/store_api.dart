@@ -108,6 +108,15 @@ class StoreApi {
     return StoreConfig.fromJson(r['config'] is Map ? Map<String, dynamic>.from(r['config']) : const {});
   }
 
+  Future<Map<int, ProductCard>> stock(List<int> ids) async {
+    final r = await client.get('store/stock', query: {'ids': ids.join(',')});
+    final rows = r['products'] as List;
+    return {
+      for (final row in rows.whereType<Map<String, dynamic>>())
+        if (row['id'] is int) (row['id'] as int): ProductCard.fromJson(row),
+    };
+  }
+
   Future<HomeData> home() async => HomeData.fromJson(await client.get('store/home'));
 
   Future<List<StoreCategory>> categories() async {
