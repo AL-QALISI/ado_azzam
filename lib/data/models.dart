@@ -241,6 +241,8 @@ class ProductCard {
   final double rating;
   final int ratingCount;
   final bool inStock;
+  final double? balance;
+  final String? stockUnit;
   final int? categoryId;
   final BrandRef? brand;
   /// أقل كمية للشراء وخطوتها على مستوى المنتج (غيابهما ⇒ 1)
@@ -260,6 +262,8 @@ class ProductCard {
     this.rating = 0,
     this.ratingCount = 0,
     this.inStock = true,
+    this.balance,
+    this.stockUnit,
     this.categoryId,
     this.brand,
     this.minQty = 1,
@@ -267,6 +271,11 @@ class ProductCard {
   });
 
   QtyRule get qtyRule => QtyRule(min: minQty, step: qtyStep);
+
+  static double? _stockBalance(dynamic value) {
+    final n = _dN(value);
+    return n != null && n.isFinite && n >= 0 ? n : null;
+  }
 
   factory ProductCard.fromJson(Map<String, dynamic> j) => ProductCard(
         id: _i(j['id']),
@@ -280,6 +289,8 @@ class ProductCard {
         isBestSeller: _b(j['is_best_seller']),
         rating: _d(j['rating']),
         ratingCount: _i(j['rating_count']),
+        balance: _stockBalance(j['balance']),
+        stockUnit: _sN(j['stock_unit']),
         inStock: j.containsKey('in_stock') ? _b(j['in_stock']) : true,
         categoryId: _iN(j['category_id']),
         brand: j['brand'] is Map ? BrandRef.fromJson(_m(j['brand'])) : null,
