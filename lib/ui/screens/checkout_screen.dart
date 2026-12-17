@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/format.dart';
 import '../../core/location.dart';
+import '../../core/mobile.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
 import '../../data/models.dart';
@@ -96,7 +97,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   /// الجوال كما سيُرسل فعلاً: بالصيغة الدولية برمز الدولة إن أمكن، وإلا كما كتبه العميل
-  String _phoneToSend(StoreConfig cfg) => intlPhone(_phone.text, cfg.countryCode) ?? _phone.text.trim();
+  String? _phoneToSend(StoreConfig cfg) => cfg.phoneCountries == 'legacy'
+      ? intlPhone(_phone.text, cfg.countryCode) ?? _phone.text.trim()
+      : mobileE164(_phone.text, cfg.phoneCountries);
 
   Future<void> _submit() async {
     final tr = ref.read(trProvider);
@@ -329,7 +332,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _phone,
                   builder: (context, v, _) {
-                    final intl = intlPhone(v.text, cfg.countryCode);
+                    final intl = _phoneToSend(cfg);
                     return TextFormField(
                       key: const Key('f-phone'),
                       controller: _phone,
@@ -337,11 +340,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.next,
                       textDirection: TextDirection.ltr,
-                      decoration: _dec(tr.t('checkout.phone'), tr.t('checkout.phone_hint'), icon: const Icon(Icons.phone_outlined)).copyWith(
+                      decoration: _dec(tr.t('checkout.phone'), cfg.phoneKeys, icon: const Icon(Icons.phone_outlined)).copyWith(
                         // النص المساعد = ما سيُرسل فعلاً (_phoneToSend)
-                        helperText: v.text.trim().isEmpty ? null : (intl == null ? tr.t('checkout.phone_check') : tr.t('checkout.phone_intl', {'phone': intl})),
+                        helperText: v.text.trim().isEmpty ? cfg.phoneKeys : (intl == null ? tr.t('checkout.phone_check') : tr.t('checkout.phone_intl', {'phone': intl})),
                       ),
-                      validator: req,
+                      validator: (value) => cfg.phoneCountries == 'legacy' ? req(value) : _phoneToSend(cfg) == null
+                          ? tr.t('login.invalid_mobile', {'keys': cfg.phoneKeys})
+                          : null,
                     );
                   },
                 ),

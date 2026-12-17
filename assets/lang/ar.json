@@ -1,4 +1,5 @@
 {
+  "login.invalid_mobile": "أدخل رقم جوال صحيحاً من الدول المسموحة ({keys}).",
   "account.guest": "مرحباً بك",
   "account.guest_hint": "سجّل الدخول لحفظ المفضلة وطلباتك",
   "account.hello": "أهلاً بك",

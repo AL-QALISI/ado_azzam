@@ -1,0 +1,225 @@
+diff --git a/assets/lang/ar.json b/assets/lang/ar.json
+index 62a7275..b20ca57 100644
+--- a/assets/lang/ar.json
++++ b/assets/lang/ar.json
+@@ -1,4 +1,5 @@
+ {
++  "login.invalid_mobile": "أدخل رقم جوال صحيحاً من الدول المسموحة ({keys}).",
+   "account.guest": "مرحباً بك",
+   "account.guest_hint": "سجّل الدخول لحفظ المفضلة وطلباتك",
+   "account.hello": "أهلاً بك",
+diff --git a/assets/lang/en.json b/assets/lang/en.json
+index b648e20..66431f8 100644
+--- a/assets/lang/en.json
++++ b/assets/lang/en.json
+@@ -1,4 +1,5 @@
+ {
++  "login.invalid_mobile": "Enter a valid mobile number for an allowed country ({keys}).",
+   "account.guest": "Welcome",
+   "account.guest_hint": "Sign in to keep favorites and orders",
+   "account.hello": "Hello",
+diff --git a/lib/core/mobile.dart b/lib/core/mobile.dart
+new file mode 100644
+index 0000000..33eea88
+--- /dev/null
++++ b/lib/core/mobile.dart
+@@ -0,0 +1,13 @@
++/// صيغة واحدة لطلب الرمز والتحقق والطلب كضيف.
++String? mobileE164(String input, String countries) {
++  final value = input
++      .replaceAllMapped(RegExp('[٠-٩۰-۹]'), (m) => (m[0]!.codeUnitAt(0) & 15).toString())
++      .replaceAll(RegExp(r'[\s()\-]'), '');
++  if (countries != 'sa' && RegExp(r'^(?:(?:\+|00)?967|0)?7[0-9]{8}$').hasMatch(value)) {
++    return '+967${value.substring(value.length - 9)}';
++  }
++  if (countries != 'ye' && RegExp(r'^(?:(?:\+|00)?966|0)?5[0-9]{8}$').hasMatch(value)) {
++    return '+966${value.substring(value.length - 9)}';
++  }
++  return null;
++}
+diff --git a/lib/data/models.dart b/lib/data/models.dart
+index 8fbae7b..c1dab8a 100644
+--- a/lib/data/models.dart
++++ b/lib/data/models.dart
+@@ -93,6 +93,14 @@ class StoreConfig {
+   final double vatRate;
+   /// رمز الدولة الفعّال لحقل الجوال (مثل 966 أو 967) — الخادم يطبّع المحلي بنفسه أيضاً
+   final String countryCode;
++  final String phoneCountries;
++
++  String get phoneKeys => switch (phoneCountries) {
++    'legacy' => '+$countryCode',
++    'ye' => '+967',
++    'sa' => '+966',
++    _ => '+966 / +967',
++  };
+   /// رقم واتساب المتجر الدولي (أرقام فقط) من «إعدادات المتجر» — فارغ ⇒ لا زر واتساب
+   final String whatsapp;
+   /// ألوان شارات بطاقة المنتج وشكل كل شارة (badges) — يضبطها صاحب المتجر من اللوحة
+@@ -115,6 +123,7 @@ class StoreConfig {
+     this.maxOrderQty = 500,
+     this.vatRate = 0,
+     this.countryCode = '',
++    this.phoneCountries = 'both',
+     this.whatsapp = '',
+     this.badges = StoreBadges.defaults,
+     this.saleMode = 'retail',
+@@ -144,6 +153,7 @@ class StoreConfig {
+       maxOrderQty: _i(j['max_order_qty'], 500),
+       vatRate: _d(j['vat_rate']),
+       whatsapp: _s(j['whatsapp'] ?? j['whatsapp_number']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
++      phoneCountries: _s(j['phone_countries'], 'both'),
+       countryCode: _s(j['country_code']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
+       badges: StoreBadges.fromJson(j['badges']),
+       saleMode: switch (_s(j['sale_mode']).trim().toLowerCase()) {
+diff --git a/lib/ui/screens/account_screens.dart b/lib/ui/screens/account_screens.dart
+index 93b5d1e..adcaaf7 100644
+--- a/lib/ui/screens/account_screens.dart
++++ b/lib/ui/screens/account_screens.dart
+@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
+ 
+ import '../../core/app_config.dart';
+ import '../../core/location.dart';
++import '../../core/mobile.dart';
+ import '../../core/theme.dart';
+ import '../../data/models.dart';
+ import '../../state/providers.dart';
+@@ -120,6 +121,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
+   final _phone = TextEditingController();
+   final _code = TextEditingController();
+   OtpRequest? _otp;
++  String? _destination;
+   bool _busy = false;
+   String? _error;
+   int _wait = 0;
+@@ -157,7 +159,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
+       _error = null;
+     });
+     try {
+-      final r = await ref.read(sessionProvider.notifier).requestOtp(_phone.text.trim());
++      final cfg = await ref.read(configProvider.future);
++      if (!mounted) return;
++      final phone = cfg.phoneCountries == 'legacy'
++          ? _phone.text.trim()
++          : mobileE164(_phone.text, cfg.phoneCountries);
++      if (phone == null) {
++        setState(() => _error = tr.t('login.invalid_mobile', {'keys': cfg.phoneKeys}));
++        return;
++      }
++      final r = await ref.read(sessionProvider.notifier).requestOtp(phone);
++      _destination = phone;
+       if (!mounted) return;
+       setState(() => _otp = r);
+       _startTimer(r.resendIn);
+@@ -175,7 +187,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
+       _error = null;
+     });
+     try {
+-      await ref.read(sessionProvider.notifier).verify(_phone.text.trim(), _code.text.trim());
++      await ref.read(sessionProvider.notifier).verify(_destination!, _code.text.trim());
+       if (!mounted) return;
+       showSnack(context, tr.t('login.welcome'));
+       if (context.canPop()) {
+@@ -202,6 +214,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
+   Widget build(BuildContext context) {
+     final tr = ref.watch(trProvider);
+     final otp = _otp;
++    final cfg = ref.watch(configProvider).value ?? const StoreConfig();
+     return Scaffold(
+       appBar: AppBar(title: Text(tr.t('account.login'))),
+       body: MaxWidth(
+@@ -222,11 +235,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
+             TextField(
+               key: const Key('login-phone'),
+               controller: _phone,
+-              enabled: otp == null,
++              enabled: otp == null && !_busy,
+               keyboardType: TextInputType.phone,
+               textDirection: TextDirection.ltr,
+               maxLength: 20,
+-              decoration: InputDecoration(counterText: '', labelText: tr.t('checkout.phone'), hintText: tr.t('checkout.phone_hint'), prefixIcon: const Icon(Icons.phone_outlined)),
++              decoration: InputDecoration(counterText: '', labelText: tr.t('checkout.phone'), helperText: cfg.phoneKeys, prefixIcon: const Icon(Icons.phone_outlined)),
+             ),
+             if (otp != null) ...[
+               const SizedBox(height: 12),
+diff --git a/lib/ui/screens/checkout_screen.dart b/lib/ui/screens/checkout_screen.dart
+index e6cb3c5..5149d89 100644
+--- a/lib/ui/screens/checkout_screen.dart
++++ b/lib/ui/screens/checkout_screen.dart
+@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
+ 
+ import '../../core/format.dart';
+ import '../../core/location.dart';
++import '../../core/mobile.dart';
+ import '../../core/theme.dart';
+ import '../../data/api_client.dart';
+ import '../../data/models.dart';
+@@ -96,7 +97,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+   }
+ 
+   /// الجوال كما سيُرسل فعلاً: بالصيغة الدولية برمز الدولة إن أمكن، وإلا كما كتبه العميل
+-  String _phoneToSend(StoreConfig cfg) => intlPhone(_phone.text, cfg.countryCode) ?? _phone.text.trim();
++  String? _phoneToSend(StoreConfig cfg) => cfg.phoneCountries == 'legacy'
++      ? intlPhone(_phone.text, cfg.countryCode) ?? _phone.text.trim()
++      : mobileE164(_phone.text, cfg.phoneCountries);
+ 
+   Future<void> _submit() async {
+     final tr = ref.read(trProvider);
+@@ -329,7 +332,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+                 ValueListenableBuilder<TextEditingValue>(
+                   valueListenable: _phone,
+                   builder: (context, v, _) {
+-                    final intl = intlPhone(v.text, cfg.countryCode);
++                    final intl = _phoneToSend(cfg);
+                     return TextFormField(
+                       key: const Key('f-phone'),
+                       controller: _phone,
+@@ -337,11 +340,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+                       keyboardType: TextInputType.phone,
+                       textInputAction: TextInputAction.next,
+                       textDirection: TextDirection.ltr,
+-                      decoration: _dec(tr.t('checkout.phone'), tr.t('checkout.phone_hint'), icon: const Icon(Icons.phone_outlined)).copyWith(
++                      decoration: _dec(tr.t('checkout.phone'), cfg.phoneKeys, icon: const Icon(Icons.phone_outlined)).copyWith(
+                         // النص المساعد = ما سيُرسل فعلاً (_phoneToSend)
+-                        helperText: v.text.trim().isEmpty ? null : (intl == null ? tr.t('checkout.phone_check') : tr.t('checkout.phone_intl', {'phone': intl})),
++                        helperText: v.text.trim().isEmpty ? cfg.phoneKeys : (intl == null ? tr.t('checkout.phone_check') : tr.t('checkout.phone_intl', {'phone': intl})),
+                       ),
+-                      validator: req,
++                      validator: (value) => cfg.phoneCountries == 'legacy' ? req(value) : _phoneToSend(cfg) == null
++                          ? tr.t('login.invalid_mobile', {'keys': cfg.phoneKeys})
++                          : null,
+                     );
+                   },
+                 ),
+diff --git a/test/mobile_test.dart b/test/mobile_test.dart
+new file mode 100644
+index 0000000..c5d0609
+--- /dev/null
++++ b/test/mobile_test.dart
+@@ -0,0 +1,26 @@
++import 'package:abu_azzam/core/mobile.dart';
++import 'package:abu_azzam/data/models.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++void main() {
++  test('Yemen follows store config for all input formats', () {
++    final cfg = StoreConfig.fromJson({'phone_countries': 'ye'});
++    expect(cfg.phoneKeys, '+967');
++    for (final raw in ['777123456', '٧٧٧١٢٣٤٥٦', '+967 777-123-456', '00967777123456', '967777123456']) {
++      expect(mobileE164(raw, cfg.phoneCountries), '+967777123456');
++      expect(mobileE164(raw, 'both'), '+967777123456');
++      expect(mobileE164(raw, 'sa'), isNull);
++    }
++  });
++
++  test('Existing Saudi numbers and invalid country combinations', () {
++    final cfg = StoreConfig.fromJson({});
++    for (final raw in ['0551234567', '551234567', '00966551234567', '+966551234567']) {
++      expect(mobileE164(raw, cfg.phoneCountries), '+966551234567');
++      expect(mobileE164(raw, 'ye'), isNull);
++    }
++    for (final raw in ['+966777123456', '+967551234567', '77712345', '+971551234567', 'abc777123456']) {
++      expect(mobileE164(raw, 'both'), isNull);
++    }
++  });
++}

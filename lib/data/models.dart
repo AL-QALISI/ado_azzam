@@ -93,6 +93,14 @@ class StoreConfig {
   final double vatRate;
   /// رمز الدولة الفعّال لحقل الجوال (مثل 966 أو 967) — الخادم يطبّع المحلي بنفسه أيضاً
   final String countryCode;
+  final String phoneCountries;
+
+  String get phoneKeys => switch (phoneCountries) {
+    'legacy' => '+$countryCode',
+    'ye' => '+967',
+    'sa' => '+966',
+    _ => '+966 / +967',
+  };
   /// رقم واتساب المتجر الدولي (أرقام فقط) من «إعدادات المتجر» — فارغ ⇒ لا زر واتساب
   final String whatsapp;
   /// ألوان شارات بطاقة المنتج وشكل كل شارة (badges) — يضبطها صاحب المتجر من اللوحة
@@ -115,6 +123,7 @@ class StoreConfig {
     this.maxOrderQty = 500,
     this.vatRate = 0,
     this.countryCode = '',
+    this.phoneCountries = 'both',
     this.whatsapp = '',
     this.badges = StoreBadges.defaults,
     this.saleMode = 'retail',
@@ -144,6 +153,7 @@ class StoreConfig {
       maxOrderQty: _i(j['max_order_qty'], 500),
       vatRate: _d(j['vat_rate']),
       whatsapp: _s(j['whatsapp'] ?? j['whatsapp_number']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
+      phoneCountries: _s(j['phone_countries'], 'both'),
       countryCode: _s(j['country_code']).replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), ''),
       badges: StoreBadges.fromJson(j['badges']),
       saleMode: switch (_s(j['sale_mode']).trim().toLowerCase()) {
