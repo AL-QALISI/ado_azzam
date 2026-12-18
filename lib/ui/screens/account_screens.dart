@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/app_config.dart';
 import '../../core/location.dart';
+import '../../core/mobile.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/providers.dart';
@@ -120,6 +121,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _phone = TextEditingController();
   final _code = TextEditingController();
   OtpRequest? _otp;
+  String? _destination;
   bool _busy = false;
   String? _error;
   int _wait = 0;
@@ -157,7 +159,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      final r = await ref.read(sessionProvider.notifier).requestOtp(_phone.text.trim());
+      final cfg = await ref.read(configProvider.future);
+      if (!mounted) return;
+      final phone = cfg.phoneCountries == 'legacy'
+          ? _phone.text.trim()
+          : mobileE164(_phone.text, cfg.phoneCountries);
+      if (phone == null) {
+        setState(() => _error = tr.t('login.invalid_mobile', {'keys': cfg.phoneKeys}));
+        return;
+      }
+      final r = await ref.read(sessionProvider.notifier).requestOtp(phone);
+      _destination = phone;
       if (!mounted) return;
       setState(() => _otp = r);
       _startTimer(r.resendIn);
@@ -175,7 +187,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
-      await ref.read(sessionProvider.notifier).verify(_phone.text.trim(), _code.text.trim());
+      await ref.read(sessionProvider.notifier).verify(_destination!, _code.text.trim());
       if (!mounted) return;
       showSnack(context, tr.t('login.welcome'));
       if (context.canPop()) {
@@ -202,6 +214,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final tr = ref.watch(trProvider);
     final otp = _otp;
+    final cfg = ref.watch(configProvider).value ?? const StoreConfig();
     return Scaffold(
       appBar: AppBar(title: Text(tr.t('account.login'))),
       body: MaxWidth(
@@ -222,11 +235,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             TextField(
               key: const Key('login-phone'),
               controller: _phone,
-              enabled: otp == null,
+              enabled: otp == null && !_busy,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
               maxLength: 20,
-              decoration: InputDecoration(counterText: '', labelText: tr.t('checkout.phone'), hintText: tr.t('checkout.phone_hint'), prefixIcon: const Icon(Icons.phone_outlined)),
+              decoration: InputDecoration(counterText: '', labelText: tr.t('checkout.phone'), helperText: cfg.phoneKeys, prefixIcon: const Icon(Icons.phone_outlined)),
             ),
             if (otp != null) ...[
               const SizedBox(height: 12),

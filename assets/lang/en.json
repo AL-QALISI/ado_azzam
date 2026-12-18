@@ -1,4 +1,5 @@
 {
+  "login.invalid_mobile": "Enter a valid mobile number for an allowed country ({keys}).",
   "account.guest": "Welcome",
   "account.guest_hint": "Sign in to keep favorites and orders",
   "account.hello": "Hello",
